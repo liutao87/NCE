@@ -1,0 +1,90 @@
+/* 首页右侧:顶部"整体成效"浮层卡片(5 等份评分卡) */
+.overview-view {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  position: relative; /* 卡片浮层定位基准 */
+}
+
+/* ---------- "整体成效"浮层卡片(绝对定位悬浮) ---------- */
+.data-overview-card {
+  position: absolute;
+  top: 1.5rem;
+  left: 2rem;
+  right: 2rem; /* 左右外间距 2rem,宽度占满剩余 */
+  z-index: 2;
+  background: rgba(119, 119, 119, 0.25);
+  backdrop-filter: blur(12px); /* 毛玻璃 */
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 1rem;
+  padding: 1rem 1.5rem 1.5rem; /* 上 1rem,左右 1.5rem,下 1.5rem */
+  pointer-events: none;
+}
+
+.doc-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.875rem;
+  color: #FFFFFF;
+}
+
+/* 内容区:5 等份评分卡水平排列 */
+.doc-body {
+  margin-top: 0.25rem;
+  display: flex;
+  align-items: center;
+}
+
+/* 分割线:1px 宽,3rem 高,左右 margin 1rem */
+.doc-divider {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 3rem;
+  margin: 0 1rem;
+  background: rgba(243, 243, 243, 0.1);
+}
+
+/* 单个评分卡:左图标 + 右上下文本,左右间距 1rem */
+.doc-item {
+  flex: 1 1 0; /* 5 等份 */
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.doc-item-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 数字 + 单位,基线对齐 */
+.doc-item-num {
+  display: flex;
+  align-items: baseline;
+}
+
+.doc-num-main {
+  font-size: 1.5rem; /* 24px */
+  line-height: 2rem;
+  font-weight: var(--font-weight-bold);
+  color: #FFFFFF;
+}
+
+.doc-num-unit {
+  font-size: 0.75rem; /* 12px */
+  line-height: 1.25rem;
+  color: rgb(201, 201, 201);
+}
+
+.doc-item-label {
+  font-size: 0.75rem; /* 12px */
+  line-height: 1.25rem;
+  color: rgb(147, 147, 147);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
