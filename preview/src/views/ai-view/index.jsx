@@ -26,8 +26,13 @@ function summarizeTitle(text, maxLen = 14) {
 // 发送后:顶部导航 + 对话流(时间/用户卡片/AI 回答卡片) + AI 输入框
 // 导航标题为动态会话主题:默认「AI 对话」;模板发送取模板名,手动输入取提炼短标题
 export default function AiChat() {
-  const { setActiveMenu, startAiChat, pendingQuestion, setPendingQuestion } =
-    useApp();
+  const {
+    setActiveMenu,
+    startAiChat,
+    launchAiFlow,
+    pendingQuestion,
+    setPendingQuestion,
+  } = useApp();
   const [groupIndex, setGroupIndex] = useState(0);
   const [exchanges, setExchanges] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -60,9 +65,11 @@ export default function AiChat() {
 
   // 首页输入框/模板库携带的内容:进入 AI 页后自动作为首条消息发送并开始问答
   // pendingQuestion 形如 { text, title },title 为模板名(可选) → 直接用作会话标题
+  // 首页跳转进入时直接启动配置变更流程画布,跳过"内容生成中"阶段
   useEffect(() => {
     if (pendingQuestion) {
       sendQuestion(pendingQuestion.text, pendingQuestion.title || "");
+      launchAiFlow();
       setPendingQuestion(null);
     }
   }, [pendingQuestion]);

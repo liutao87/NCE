@@ -6739,8 +6739,8 @@ input.ant-input.ant-input-sm {
 }
 
 
-/* ===== ChangeFlow 配置变更流程校验组件 =====
-   根容器:深色运维控制台风格,填充 AI 页右侧画布(顶栏固定 + 流程区滚动) */
+/* ===== ChangeFlow 配置变更流程画布 =====
+   根容器:深色运维控制台风格,填充 AI 页右侧画布(顶栏固定 + 模块区滚动) */
 
 .cf {
   position: relative;
@@ -6751,8 +6751,6 @@ input.ant-input.ant-input-sm {
   min-height: 0;
   background: #141418;
   color: #e0e0e0;
-  --cf-detail-icon-color: #dfdfdf;
-  --cf-card-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
   overflow: hidden;
   font-family: var(--font-family);
 }
@@ -6790,57 +6788,10 @@ input.ant-input.ant-input-sm {
     transform: none;
   }
 }
-@keyframes cfTagIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-@keyframes cfSpin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-/* 流光旋转角度(需 @property 注册才能平滑插值) */
-@property --cf-angle {
-  syntax: "<angle>";
-  inherits: false;
-  initial-value: 0deg;
-}
-@keyframes cfFlow {
-  to {
-    --cf-angle: 360deg;
-  }
-}
-/* 箭头白色彗星流光:自上而下循环流动 */
-@keyframes cfComet {
-  0% {
-    transform: translateX(-50%) translateY(-14px);
-    opacity: 0;
-  }
-  25% {
-    opacity: 1;
-  }
-  75% {
-    opacity: 1;
-  }
-  100% {
-    transform: translateX(-50%) translateY(30px);
-    opacity: 0;
-  }
-}
 
 .cf-anim {
   opacity: 0;
   animation: cfFadeInUp 0.7s ease-in-out forwards;
-}
-.cf-tag-load {
-  opacity: 0;
-  animation: cfTagIn 0.5s ease-in-out forwards;
 }
 
 /* ===== 顶部导航栏 ===== */
@@ -6853,49 +6804,6 @@ input.ant-input.ant-input-sm {
   padding: 0 1rem;
   background: linear-gradient(180deg, #1c1c22 0%, #18181d 100%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-}
-.cf-topbar-left {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-.cf-topbar-icon {
-  width: 28px;
-  height: 28px;
-  background: linear-gradient(135deg, #7c5cfc, #a78bfa);
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.cf-topbar-title {
-  font-size: 15px;
-  font-weight: var(--font-weight-semibold);
-  color: #f0f0f0;
-}
-.cf-topbar-right {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.cf-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  background: none;
-  border: none;
-  color: #b0b0b0;
-  font-size: 13px;
-  font-family: inherit;
-  cursor: pointer;
-  transition: color 0.2s ease;
-}
-.cf-btn:hover {
-  color: #fff;
 }
 
 /* 视图缩放控件 */
@@ -6937,15 +6845,15 @@ input.ant-input.ant-input-sm {
   cursor: not-allowed;
 }
 
-/* ===== 流程图(可滚动) ===== */
+/* ===== 流程画布:上下布局,7 个工具执行模块 ===== */
 .cf-flow {
   flex: 1 1 0;
   min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: 48px 24px 64px;
+  gap: 1rem; /* 模块间距 */
+  padding: 1.25rem 2rem;
   transform-origin: top center;
 }
 .cf-flow::-webkit-scrollbar {
@@ -6955,581 +6863,127 @@ input.ant-input.ant-input-sm {
   background: rgba(255, 255, 255, 0.14);
   border-radius: var(--radius-full);
 }
-.cf-terminal {
-  width: 60px;
-  height: 39px;
-  border-radius: 19.5px;
-  border: 1.5px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.04);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  font-weight: var(--font-weight-medium);
-  color: #ccc;
-  letter-spacing: 0.05em;
-  flex-shrink: 0;
-}
-.cf-arrow {
-  width: 1.5px;
-  height: 30px;
-  flex-shrink: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.22),
-    rgba(255, 255, 255, 0.1)
-  );
-  position: relative;
-  overflow: hidden;
-}
-.cf-arrow::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-  border-top: 6px solid rgba(255, 255, 255, 0.22);
-}
-/* 白色彗星流光:仅在箭头内自上而下循环流动,加载完成后消失 */
-.cf-arrow--loading::before {
-  content: "";
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: 3px;
-  height: 14px;
-  transform: translateX(-50%);
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    rgba(255, 255, 255, 0.9)
-  );
-  border-radius: 2px;
-  animation: cfComet 1.4s linear infinite;
-  pointer-events: none;
-}
 
-/* ===== 条件分支 ===== */
-.cf-branch {
+/* ----- 模块 ----- */
+.cf-module {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  width: 100%;
-}
-.cf-branch-cols {
-  display: flex;
-  justify-content: center;
-  gap: 40px;
-  flex-wrap: wrap;
-}
-/* 分叉/汇合贝塞尔曲线(SVG) */
-.cf-branch-fork,
-.cf-branch-join {
-  position: relative;
-  width: 840px;
-  max-width: 100%;
-  height: 50px;
-}
-.cf-branch-fork svg,
-.cf-branch-join svg {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.cf-branch-fork path,
-.cf-branch-join path {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.22);
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-}
-.cf-branch-label {
-  position: absolute;
-  top: 35px;
-  transform: translate(-50%, -50%);
-  font-size: 12px;
-  font-weight: var(--font-weight-medium);
-  color: #aeaeae;
-  background: #2a2a2a;
-  border: 1px solid rgba(174, 174, 174, 0.4);
-  border-radius: var(--radius-full);
-  padding: 2px 10px;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-.cf-branch-label--left {
-  left: 310px;
-}
-.cf-branch-label--right {
-  left: 530px;
+  gap: 1rem; /* 首行与卡片的间距 */
 }
 
-/* ===== 步骤卡片 ===== */
-.cf-card-outer {
-  position: relative;
-  width: 400px;
-  max-width: 100%;
-  flex-shrink: 0;
-}
-.cf-card {
-  position: relative;
-  z-index: 1;
-  box-sizing: border-box;
-  width: 100%;
-  --cf-border-color: rgba(243, 243, 243, 0.03);
-  background: #2a2a2a;
-  border: 1px solid var(--cf-border-color);
-  border-radius: 8px;
-  padding: 12px 16px;
-  box-shadow: var(--cf-card-shadow);
-  transition: border-color 0.3s ease-in-out, box-shadow 0.3s ease-in-out;
-  overflow: hidden;
-  cursor: pointer;
-}
-.cf-card::after {
-  content: "";
-  pointer-events: none;
-}
-/* 悬浮:边框加粗(内圈阴影叠加,避免布局位移) */
-.cf-card:hover {
-  box-shadow: inset 0 0 0 1px var(--cf-border-color), var(--cf-card-shadow);
-}
-/* 选中:蓝色边框 */
-.cf-card--selected {
-  --cf-border-color: #3b82f6;
-}
-
-/* 加载中:外发光 + 流光边框 + 弥散光晕 */
-.cf-card-outer--loading::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 8px;
-  background: conic-gradient(
-    from var(--cf-angle) at 50% 50%,
-    #5ca2e9 0%,
-    #3f21b5 25%,
-    #7a6b44 50%,
-    #ff9566 75%,
-    #5ca2e9 100%
-  );
-  animation: cfFlow 4s linear infinite;
-  filter: blur(2px);
-  opacity: 0.4;
-  transition: opacity 0.45s ease-out;
-  z-index: 0;
-  pointer-events: none;
-}
-.cf-card--loading {
-  --cf-angle: 0deg;
-  border: none;
-  border-color: transparent;
-}
-/* 流光边框:旋转圆锥渐变 + 叠加白色流光,仅露出外圈 1.5px */
-.cf-card--loading::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: 8px;
-  background: conic-gradient(
-      from var(--cf-angle) at 50% 50%,
-      transparent 0deg,
-      transparent 15deg,
-      rgba(255, 255, 255, 0.95) 35deg,
-      transparent 60deg,
-      transparent 360deg
-    ),
-    conic-gradient(
-      from var(--cf-angle) at 50% 50%,
-      #5ca2e9 0%,
-      #3f21b5 25%,
-      #7a6b44 50%,
-      #ff9566 75%,
-      #5ca2e9 100%
-    );
-  animation: cfFlow 4s linear infinite;
-  transition: opacity 0.45s ease-out;
-  z-index: 0;
-  pointer-events: none;
-}
-/* 遮罩:内缩 1.5px,露出流光边框,内部填充不透明底色 */
-.cf-card--loading::after {
-  content: "";
-  position: absolute;
-  inset: 1.5px;
-  width: auto;
-  border-radius: 6.5px;
-  background: #2a2a2a;
-  z-index: 1;
-  pointer-events: none;
-}
-/* 弥散光晕:卡片内部叠加径向渐变 */
-.cf-card-glow {
-  position: absolute;
-  inset: 0;
-  border-radius: 8px;
-  background: radial-gradient(
-      circle at 100% 0%,
-      rgba(0, 103, 209, 0.15) 0%,
-      transparent 60%
-    ),
-    radial-gradient(
-      circle at 0% 100%,
-      rgba(246, 158, 57, 0.05) 0%,
-      transparent 60%
-    ),
-    radial-gradient(
-      circle at 100% 100%,
-      rgba(142, 129, 244, 0.1) 0%,
-      transparent 60%
-    );
-  transition: opacity 0.45s ease-out;
-  z-index: 2;
-  pointer-events: none;
-}
-/* 卡片右侧规律点阵装饰(40%占比,透明度渐进式递增) */
-.cf-card-dots {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 40%;
-  background-image: radial-gradient(
-    circle,
-    rgba(255, 255, 255, 0.12) 1px,
-    transparent 1.5px
-  );
-  background-size: 8px 8px;
-  background-position: 0 0;
-  -webkit-mask-image: linear-gradient(
-    to right,
-    transparent 0%,
-    rgba(0, 0, 0, 0.03) 20%,
-    rgba(0, 0, 0, 0.09) 40%,
-    rgba(0, 0, 0, 0.27) 60%,
-    rgba(0, 0, 0, 0.65) 80%,
-    black 100%
-  );
-  mask-image: linear-gradient(
-    to right,
-    transparent 0%,
-    rgba(0, 0, 0, 0.03) 20%,
-    rgba(0, 0, 0, 0.09) 40%,
-    rgba(0, 0, 0, 0.27) 60%,
-    rgba(0, 0, 0, 0.65) 80%,
-    black 100%
-  );
-  pointer-events: none;
-  z-index: 2;
-}
-/* 缓出阶段:淡出加载视觉 */
-.cf-card-outer--fading::before,
-.cf-card--fading::before,
-.cf-card--fading .cf-card-glow {
-  opacity: 0;
-}
-
-/* 加载指示器 */
-.cf-loading-indicator {
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.1);
-  border-top-color: #5ca2e9;
-  border-radius: 50%;
-  animation: cfSpin 0.8s linear infinite;
-  opacity: 0.8;
-  flex-shrink: 0;
-}
-
-/* 卡片头部 */
-.cf-card-header {
-  position: relative;
-  z-index: 3;
+/* 模块首行:左「执行 XX 工具」/ 右「仅看结论」复选框,两端对齐 */
+.cf-module-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-.cf-card-title {
-  font-size: 14px;
-  font-weight: var(--font-weight-medium);
-  color: #ffffff;
-}
-.cf-card-index {
-  font-weight: var(--font-weight-medium);
-  margin-right: 6px;
-}
-.cf-card-header-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
-}
-.cf-detail-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
+  min-width: 0;
+  color: #939393; /* 首行文本统一灰色 */
 }
 
-/* 标签 */
-.cf-tags {
-  position: relative;
-  z-index: 3;
-  display: flex;
-  flex-wrap: nowrap;
-  gap: 6px;
-  margin-top: 12px;
-}
-.cf-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 8px;
-  border-radius: 4px;
-  font-size: 12px;
-  line-height: 1;
-  white-space: nowrap;
-  background: #333333;
-  border: none;
-}
-.cf-tag--action {
-  color: #c9c9c9;
-}
-.cf-tag--param {
-  color: #c9c9c9;
-}
-/* 动作标签异常态 */
-.cf-tag--abnormal {
-  color: #f87171;
-  background: rgba(239, 68, 68, 0.12);
-  border-color: rgba(239, 68, 68, 0.35);
-  cursor: help;
-}
-.cf-tag--more {
-  color: #777;
-  background: #333333;
-  cursor: pointer;
-  font-family: inherit;
-  gap: 3px;
-}
-/* 参数字段拆分 */
-.cf-tag-param-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-.cf-tag-param-type {
-  font-size: 10px;
-  color: #888;
-}
-.cf-tag-param-value {
-  font-size: 12px;
-  color: #c9c9c9;
-}
-/* 参数标签溢出浮窗 */
-.cf-tag-popup {
-  position: fixed;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  max-width: 360px;
-  padding: 8px 10px;
-  background: #2a2a2a;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  z-index: 9999;
-}
-/* 异常动作标签悬浮提示 */
-.cf-abnormal-tip {
-  position: fixed;
-  transform: translate(-50%, -100%);
-  margin-top: -6px;
-  padding: 6px 10px;
-  background: #595959;
-  color: #ffffff;
-  font-size: 12px;
-  white-space: nowrap;
-  border-radius: 4px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
-  z-index: 9999;
-  pointer-events: none;
-}
-.cf-tag-icon {
-  flex-shrink: 0;
-  opacity: 1;
+.cf-module-tool {
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+  color: #939393;
 }
 
-/* ===== 节点详情侧边栏 ===== */
-.cf-drawer {
-  position: absolute;
-  top: 60px;
-  right: 0;
-  bottom: 0;
-  width: 388px;
-  max-width: 92%;
-  background: #2a2a2a;
-  border-left: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: -8px 0 24px rgba(0, 0, 0, 0.45);
-  transform: translateX(100%);
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  z-index: 30;
+/* 复选框文字色(高于 antd 运行时 wrapper 规则) */
+.cf-module-head .cf-module-check {
+  color: #939393;
+}
+
+/* 模块内卡片纵向堆叠 */
+.cf-module-body {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  gap: 1rem;
 }
-.cf-drawer--open {
-  transform: translateX(0);
+
+/* ----- 通用结果卡片:背景 rgba(42,42,42,0.75),圆角 0.5rem ----- */
+.cf-panel {
+  min-width: 0;
+  padding: 1rem 1.25rem;
+  background: rgba(42, 42, 42, 0.75);
+  border-radius: 0.5rem;
 }
-.cf-drawer-panel {
+
+/* 与 2×2 栅格卡片同宽:栅格列宽 = (100% - 1rem 间距) / 2 */
+.cf-panel--half {
+  width: calc(50% - 0.5rem);
+}
+
+.cf-panel-title {
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+  color: #e8e8e8;
+}
+
+.cf-panel-body {
+  margin-top: 0.75rem;
+}
+
+/* 占位内容区(数字地图/趋势图等待呈现) */
+.cf-panel-canvas {
+  min-height: 8rem;
+  border-radius: 0.375rem;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* ----- 用户详情键值行 ----- */
+.cf-kv-row {
   display: flex;
-  flex-direction: column;
-  height: 100%;
-}
-.cf-drawer-header {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  padding: 16px 20px;
+  gap: 1rem;
+  font-size: 0.8125rem;
+  line-height: 1.75rem;
+}
+
+.cf-kv-label {
   flex-shrink: 0;
-  position: relative;
+  color: #9a9a9a;
 }
-.cf-drawer-header::after {
-  content: "";
-  position: absolute;
-  bottom: 0;
-  left: 20px;
-  right: 20px;
-  height: 1px;
-  background: rgba(255, 255, 255, 0.08);
-}
-.cf-drawer-title {
-  flex: 1;
+
+.cf-kv-value {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
-  font-weight: var(--font-weight-semibold);
-  color: #f0f0f0;
-}
-.cf-drawer-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  background: none;
-  border: none;
-  cursor: pointer;
-  transition: color 0.2s ease;
-}
-.cf-drawer-close:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-.cf-drawer-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 24px 20px;
-}
-.cf-drawer-body::-webkit-scrollbar {
-  width: 0.375rem;
-}
-.cf-drawer-body::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.14);
-  border-radius: var(--radius-full);
-}
-.cf-drawer-row {
-  padding: 0;
-  margin-bottom: 24px;
-}
-.cf-drawer-row:last-child {
-  margin-bottom: 0;
-}
-.cf-drawer-label {
-  display: block;
-  font-size: 12px;
-  color: #ffffff;
-  margin-bottom: 8px;
-}
-.cf-drawer-value {
-  min-width: 0;
-}
-.cf-drawer-text {
-  font-size: 12px;
+  text-align: right;
   color: #e0e0e0;
-  line-height: 1.6;
-  word-break: break-all;
-}
-.cf-drawer-text--muted {
-  color: #777;
-}
-.cf-drawer-params {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.cf-drawer-code {
-  display: block;
-  width: 100%;
-  box-sizing: border-box;
-  margin: 0;
-  padding: 10px 12px;
-  background: #191919;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
-  font-family: "SF Mono", "Consolas", "Menlo", monospace;
-  font-size: 13px;
-  color: #c9c9c9;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  word-break: break-all;
-}
-.cf-drawer-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 8px;
-}
-.cf-drawer-label-row .cf-drawer-label {
-  margin-bottom: 0;
-}
-.cf-drawer-copy {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  background: none;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  transition: color 0.2s ease;
-}
-.cf-drawer-copy:hover {
-  background: rgba(255, 255, 255, 0.12);
 }
 
-/* 响应式 */
-@media (max-width: 640px) {
-  .cf-topbar {
-    flex-direction: column;
-    gap: 12px;
-    align-items: flex-start;
-  }
-  .cf-topbar-right {
-    width: 100%;
-    overflow-x: auto;
-  }
-  .cf-card {
-    padding: 16px 18px;
-  }
+/* ----- 路径链:节点胶囊 + 箭头 ----- */
+.cf-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.cf-path-node {
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 0.8125rem;
+  color: #e0e0e0;
+}
+
+.cf-path-arrow {
+  display: inline-flex;
+  color: #7a7a7a;
+}
+
+/* ----- 双卡并排(丢包率/时延趋势),卡片间距 1rem ----- */
+.cf-panel-row {
+  display: flex;
+  gap: 1rem;
+}
+
+.cf-panel-row .cf-panel {
+  flex: 1 1 0;
+}
+
+/* ----- 2×2 卡片栅格(有线类问题排障),卡片间距 1rem ----- */
+.cf-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
 }
 
 
@@ -8122,13 +7576,10 @@ function useApp() {
     "check": [["path",{"d":"M20 6 9 17l-5-5"}]],
     "chevron-down": [["path",{"d":"m6 9 6 6 6-6"}]],
     "chevron-up": [["path",{"d":"m18 15-6-6-6 6"}]],
-    "chevrons-left-right": [["path",{"d":"m9 7-5 5 5 5"}],["path",{"d":"m15 7 5 5-5 5"}]],
-    "circle-dot": [["circle",{"cx":"12","cy":"12","r":"10"}],["circle",{"cx":"12","cy":"12","r":"1"}]],
     "circle-question-mark": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"}],["path",{"d":"M12 17h.01"}]],
     "clipboard-list": [["rect",{"width":"8","height":"4","x":"8","y":"2","rx":"1","ry":"1"}],["path",{"d":"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"}],["path",{"d":"M12 11h4"}],["path",{"d":"M12 16h4"}],["path",{"d":"M8 11h.01"}],["path",{"d":"M8 16h.01"}]],
     "copy": [["rect",{"width":"14","height":"14","x":"8","y":"8","rx":"2","ry":"2"}],["path",{"d":"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"}]],
     "ellipsis": [["circle",{"cx":"12","cy":"12","r":"1"}],["circle",{"cx":"19","cy":"12","r":"1"}],["circle",{"cx":"5","cy":"12","r":"1"}]],
-    "external-link": [["path",{"d":"M15 3h6v6"}],["path",{"d":"M10 14 21 3"}],["path",{"d":"M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"}]],
     "eye": [["path",{"d":"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"}],["circle",{"cx":"12","cy":"12","r":"3"}]],
     "file-text": [["path",{"d":"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"}],["path",{"d":"M14 2v5a1 1 0 0 0 1 1h5"}],["path",{"d":"M10 9H8"}],["path",{"d":"M16 13H8"}],["path",{"d":"M16 17H8"}]],
     "git-branch": [["path",{"d":"M15 6a9 9 0 0 0-9 9V3"}],["circle",{"cx":"18","cy":"6","r":"3"}],["circle",{"cx":"6","cy":"18","r":"3"}]],
@@ -8163,10 +7614,8 @@ function useApp() {
     "thumbs-up": [["path",{"d":"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"}],["path",{"d":"M7 10v12"}]],
     "timer": [["line",{"x1":"10","x2":"14","y1":"2","y2":"2"}],["line",{"x1":"12","x2":"15","y1":"14","y2":"11"}],["circle",{"cx":"12","cy":"14","r":"8"}]],
     "trash-2": [["path",{"d":"M10 11v6"}],["path",{"d":"M14 11v6"}],["path",{"d":"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"}],["path",{"d":"M3 6h18"}],["path",{"d":"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"}]],
-    "triangle-alert": [["path",{"d":"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"}],["path",{"d":"M12 9v4"}],["path",{"d":"M12 17h.01"}]],
     "user": [["path",{"d":"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"}],["circle",{"cx":"12","cy":"7","r":"4"}]],
     "workflow": [["rect",{"width":"8","height":"8","x":"3","y":"3","rx":"2"}],["path",{"d":"M7 11v4a2 2 0 0 0 2 2h4"}],["rect",{"width":"8","height":"8","x":"13","y":"13","rx":"2"}]],
-    "x": [["path",{"d":"M18 6 6 18"}],["path",{"d":"m6 6 12 12"}]],
   };
   const { useState, useEffect, useRef, useLayoutEffect } = React;
 // ---- Lucide (offline fallback, table injected at build time) ----
@@ -10452,8 +9901,13 @@ function summarizeTitle(text, maxLen = 14) {
 // 发送后:顶部导航 + 对话流(时间/用户卡片/AI 回答卡片) + AI 输入框
 // 导航标题为动态会话主题:默认「AI 对话」;模板发送取模板名,手动输入取提炼短标题
 function AiChat() {
-  const { setActiveMenu, startAiChat, pendingQuestion, setPendingQuestion } =
-    useApp();
+  const {
+    setActiveMenu,
+    startAiChat,
+    launchAiFlow,
+    pendingQuestion,
+    setPendingQuestion,
+  } = useApp();
   const [groupIndex, setGroupIndex] = useState(0);
   const [exchanges, setExchanges] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -10486,9 +9940,11 @@ function AiChat() {
 
   // 首页输入框/模板库携带的内容:进入 AI 页后自动作为首条消息发送并开始问答
   // pendingQuestion 形如 { text, title },title 为模板名(可选) → 直接用作会话标题
+  // 首页跳转进入时直接启动配置变更流程画布,跳过"内容生成中"阶段
   useEffect(() => {
     if (pendingQuestion) {
       sendQuestion(pendingQuestion.text, pendingQuestion.title || "");
+      launchAiFlow();
       setPendingQuestion(null);
     }
   }, [pendingQuestion]);
@@ -10624,374 +10080,84 @@ function ContentGen() {
 
 /* ===== src/views/change-flow/index.jsx ===== */
 (function () {
-  const { useState, useEffect, Fragment, useRef, useLayoutEffect } = React;
-  const { Icon, FLOW_TIMING } = __export;
-// 累计运行时间 hook:autoPlay 时每 80ms 更新一次 elapsed(毫秒),
-// 用于按时间线驱动「加载中 → 校验完成」的状态切换
-function useElapsed(run) {
-  const [elapsed, setElapsed] = useState(0);
-  useEffect(() => {
-    if (!run) {
-      setElapsed(0);
-      return undefined;
-    }
-    const start = performance.now();
-    const id = setInterval(() => setElapsed(performance.now() - start), 80);
-    return () => clearInterval(id);
-  }, [run]);
-  return elapsed;
+  const { useState } = React;
+  const { Checkbox } = antd;
+  const { Icon } = __export;
+// Layer 4: 配置变更流程 — .cf-flow 画布(上下布局,7 个工具执行结果模块)
+// 模块 = 首行(执行 XX 工具 + 仅看结论复选框,两端对齐) + 结果卡片纵向堆叠;
+// 卡片统一深色底 rgba(42,42,42,0.75),圆角 0.5rem
+
+// 模块首行:左「执行 XX 工具」/ 右「仅看结论」复选框
+function ModuleHead({ tool }) {
+  return (
+    <div className="cf-module-head">
+      <span className="cf-module-tool">执行 {tool} 工具</span>
+      <Checkbox className="cf-module-check">仅看结论</Checkbox>
+    </div>
+  );
 }
 
-const DEFAULT_ACTIONS = [
-  { label: "新页签查看", icon: "external-link" },
-  { label: "功能设计文档", icon: "file-text" },
+// 通用结果卡片:标题 + 内容(half = 占父容器 50% 宽)
+function Panel({ title, half = false, children }) {
+  return (
+    <div className={`cf-panel ${half ? "cf-panel--half" : ""}`}>
+      <div className="cf-panel-title">{title}</div>
+      <div className="cf-panel-body">{children}</div>
+    </div>
+  );
+}
+
+// 占位内容区(数字地图/趋势等,待后续填充)
+function Canvas() {
+  return <div className="cf-panel-canvas" />;
+}
+
+// 用户详情键值行
+function KvRow({ label, value }) {
+  return (
+    <div className="cf-kv-row">
+      <span className="cf-kv-label">{label}</span>
+      <span className="cf-kv-value">{value}</span>
+    </div>
+  );
+}
+
+// 路径链:节点胶囊 + 箭头
+function PathChain({ nodes }) {
+  return (
+    <div className="cf-path">
+      {nodes.flatMap((n, i) => [
+        <span key={`n-${i}`} className="cf-path-node">
+          {n}
+        </span>,
+        ...(i < nodes.length - 1
+          ? [
+              <Icon
+                key={`a-${i}`}
+                name="arrow-right"
+                size="0.875rem"
+                color="#7A7A7A"
+                className="cf-path-arrow"
+              />,
+            ]
+          : []),
+      ])}
+    </div>
+  );
+}
+
+const USER_DETAIL_ROWS = [
+  { label: "用户账号", value: "user_88231" },
+  { label: "用户类型", value: "企业员工" },
+  { label: "终端类型", value: "MacBook Pro" },
+  { label: "接入位置", value: "楼宇A-3F · AP05" },
+  { label: "IP 地址", value: "10.34.12.87" },
+  { label: "关联 SSID", value: "HDC-Staff" },
 ];
 
-// 拆分参数字段:"Str.serverIp" → "Str."(字段类型) + "serverIp"(参数内容)
-function splitParam(p) {
-  const dot = p.indexOf(".");
-  if (dot === -1) return { type: "", content: p };
-  return { type: p.slice(0, dot + 1), content: p.slice(dot + 1) };
-}
+const PATH_NODES = ["终端", "AP05", "AC-01", "汇聚SW-02", "核心SW-01", "出口FW-01"];
 
-// 参数标签(拆分字段类型与参数内容)
-function ParamTag({ value, animated, delay }) {
-  const { type, content } = splitParam(value);
-  return (
-    <span
-      className={`cf-tag cf-tag--param ${animated ? "cf-tag-load" : ""}`}
-      style={animated ? { animationDelay: `${delay}s` } : undefined}
-    >
-      <Icon
-        name="chevrons-left-right"
-        size="0.75rem"
-        color="#5ca2e9"
-        strokeWidth={1.5}
-        className="cf-tag-icon"
-      />
-      <span className="cf-tag-param-group">
-        {type ? <span className="cf-tag-param-type">{type}</span> : null}
-        <span className="cf-tag-param-value">{content}</span>
-      </span>
-    </span>
-  );
-}
-
-// 单张流程步骤卡片
-function FlowCard({
-  step,
-  index,
-  loading,
-  fading,
-  delay,
-  selected,
-  onSelect,
-  showAction = true,
-  showParams = true,
-}) {
-  const params = step.params || [];
-  // 加载中:流光边框 + 外发光 + 弥散光晕;缓出阶段(fading)保留加载视觉并淡出
-  const showLoading = loading || fading;
-  const stateClass = showLoading ? "cf-card--loading" : "";
-
-  // 参数标签溢出测量 + 浮窗:固定宽度内显示不全时,用 +N 展示剩余数量
-  const tagsRef = useRef(null);
-  const moreBtnRef = useRef(null);
-  const actionTagRef = useRef(null);
-  const [hiddenCount, setHiddenCount] = useState(0);
-  const [showMore, setShowMore] = useState(false);
-  const [popupPos, setPopupPos] = useState({ top: 0, right: 0 });
-  // 异常动作标签的悬浮提示(portal 渲染到 body,不受卡片 overflow 裁剪)
-  const [abnormalTip, setAbnormalTip] = useState(false);
-  const [abnormalTipPos, setAbnormalTipPos] = useState({ top: 0, left: 0 });
-
-  const toggleMore = () => {
-    if (!showMore && moreBtnRef.current) {
-      const rect = moreBtnRef.current.getBoundingClientRect();
-      setPopupPos({
-        top: rect.bottom + 8,
-        right: window.innerWidth - rect.right,
-      });
-    }
-    setShowMore(!showMore);
-  };
-
-  // 异常动作标签 hover:定位到标签正上方居中
-  const abnormal = step.actionAbnormal;
-  const handleAbnormalEnter = () => {
-    if (!abnormal || !actionTagRef.current) return;
-    const rect = actionTagRef.current.getBoundingClientRect();
-    setAbnormalTipPos({ top: rect.top, left: rect.left + rect.width / 2 });
-    setAbnormalTip(true);
-  };
-  const handleAbnormalLeave = () => setAbnormalTip(false);
-
-  useLayoutEffect(() => {
-    const container = tagsRef.current;
-    if (!container || !params.length || !showParams) return undefined;
-
-    const measure = () => {
-      const maxWidth = container.clientWidth;
-      const gap = 6;
-      // 排除 "+N" 标签,仅测量动作标签 + 参数标签
-      const nodes = Array.from(
-        container.querySelectorAll(".cf-tag")
-      ).filter((n) => !n.classList.contains("cf-tag--more"));
-      const actionW = nodes[0] ? nodes[0].offsetWidth : 0;
-      const paramWs = nodes.slice(1).map((n) => n.offsetWidth);
-
-      const countFit = (moreReserve) => {
-        let used = actionW + (moreReserve > 0 ? gap + moreReserve : 0);
-        let visible = 0;
-        for (let i = 0; i < paramWs.length; i++) {
-          if (used + gap + paramWs[i] <= maxWidth) {
-            used += gap + paramWs[i];
-            visible++;
-          } else break;
-        }
-        return visible;
-      };
-
-      let visible = countFit(0);
-      if (visible < params.length) {
-        visible = countFit(30); // 预留 "+N" 标签约 30px,避免其被裁剪
-      }
-      setHiddenCount(Math.max(0, params.length - visible));
-    };
-
-    measure();
-    // 字体加载后重新测量(字体未加载时宽度不准,可能导致标签溢出)
-    if (
-      typeof document !== "undefined" &&
-      document.fonts &&
-      document.fonts.ready
-    ) {
-      document.fonts.ready.then(measure);
-    }
-    return undefined;
-  }, [params, step.action, showAction, showParams]);
-
-  const visibleCount = Math.max(0, params.length - hiddenCount);
-  const visibleParams = params.slice(0, visibleCount);
-  const hiddenParams = params.slice(visibleCount);
-
-  return (
-    <div
-      className={`cf-card-outer ${
-        showLoading ? "cf-card-outer--loading" : ""
-      } ${fading ? "cf-card-outer--fading" : ""} cf-anim`}
-      style={{ animationDelay: `${delay}s` }}
-    >
-      <div
-        className={`cf-card ${stateClass} ${
-          selected ? "cf-card--selected" : ""
-        } ${fading ? "cf-card--fading" : ""}`}
-        onClick={() => onSelect && onSelect(index)}
-      >
-        <div className="cf-card-header">
-          <span className="cf-card-title">
-            {step.no != null ? (
-              <span className="cf-card-index">
-                {String(step.no).indexOf(".") >= 0 ? step.no : `${step.no}.`}
-              </span>
-            ) : null}
-            {step.title}
-          </span>
-          <div className="cf-card-header-right">
-            {loading ? (
-              <span className="cf-loading-indicator" />
-            ) : (
-              <span className="cf-detail-icon" title="查看详情">
-                <Icon
-                  name="file-text"
-                  size="0.875rem"
-                  color={selected ? "#3b82f6" : "#DFDFDF"}
-                />
-              </span>
-            )}
-          </div>
-        </div>
-        {showAction && step.action ? (
-          <div className="cf-tags" ref={tagsRef}>
-            <span
-              ref={actionTagRef}
-              className={`cf-tag cf-tag--action ${
-                abnormal ? "cf-tag--abnormal" : ""
-              } cf-tag-load`}
-              onMouseEnter={abnormal ? handleAbnormalEnter : undefined}
-              onMouseLeave={abnormal ? handleAbnormalLeave : undefined}
-            >
-              <Icon
-                name={abnormal ? "triangle-alert" : step.actionIcon || "circle-dot"}
-                size="0.75rem"
-                color={abnormal ? "#f87171" : "#cb8efb"}
-                strokeWidth={1.5}
-                className="cf-tag-icon"
-              />
-              {step.action}
-            </span>
-            {showParams
-              ? visibleParams.map((p, i) => (
-                  <ParamTag key={i} value={p} animated delay={i * 0.15} />
-                ))
-              : null}
-            {showParams && hiddenCount > 0 ? (
-              <button
-                ref={moreBtnRef}
-                className="cf-tag cf-tag--more cf-tag-load"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleMore();
-                }}
-              >
-                +{hiddenCount}
-                <Icon
-                  name="chevron-down"
-                  size="0.75rem"
-                  className="cf-tag-more-icon"
-                />
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-        {showLoading ? <div className="cf-card-glow" /> : null}
-        <div className="cf-card-dots" />
-      </div>
-      {showMore && hiddenCount > 0 ? (
-        <div
-          className="cf-tag-popup"
-          style={{ top: popupPos.top, right: popupPos.right }}
-        >
-          {hiddenParams.map((p, i) => (
-            <ParamTag key={i} value={p} />
-          ))}
-        </div>
-      ) : null}
-      {abnormalTip ? (
-        <div
-          className="cf-abnormal-tip"
-          style={{ top: abnormalTipPos.top, left: abnormalTipPos.left }}
-        >
-          匹配到多个重复动作包，请人工确认选择
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-// 详情行:标签 + 内容
-function DetailRow({ label, children }) {
-  return (
-    <div className="cf-drawer-row">
-      <span className="cf-drawer-label">{label}</span>
-      <div className="cf-drawer-value">{children}</div>
-    </div>
-  );
-}
-
-// 单节点详情侧边栏:节点名称 / 匹配动作 / 匹配参数 / 关联参数命令行
-function DetailPanel({ step, onClose }) {
-  if (!step) return null;
-  const params = step.params || [];
-  return (
-    <div className="cf-drawer-panel">
-      <div className="cf-drawer-header">
-        <span className="cf-drawer-title">{step.title}</span>
-        <button
-          className="cf-drawer-close"
-          type="button"
-          onClick={onClose}
-          aria-label="关闭"
-        >
-          <Icon name="x" size="1rem" color="#DFDFDF" />
-        </button>
-      </div>
-      <div className="cf-drawer-body">
-        <DetailRow label="匹配动作">
-          <span className="cf-tag cf-tag--action">
-            <Icon
-              name={step.actionIcon || "circle-dot"}
-              size="0.75rem"
-              color="#cb8efb"
-              strokeWidth={1.5}
-              className="cf-tag-icon"
-            />
-            {step.action}
-          </span>
-        </DetailRow>
-        <DetailRow label="匹配参数">
-          {params.length ? (
-            <div className="cf-drawer-params">
-              {params.map((p, i) => (
-                <ParamTag key={i} value={p} />
-              ))}
-            </div>
-          ) : (
-            <span className="cf-drawer-text cf-drawer-text--muted">—</span>
-          )}
-        </DetailRow>
-        <div className="cf-drawer-row">
-          <div className="cf-drawer-label-row">
-            <span className="cf-drawer-label">关联命令行</span>
-            {step.commandLine ? (
-              <button
-                className="cf-drawer-copy"
-                type="button"
-                onClick={() => {
-                  const text = step.commandLine || "";
-                  if (
-                    typeof navigator !== "undefined" &&
-                    navigator.clipboard
-                  ) {
-                    navigator.clipboard.writeText(text);
-                  }
-                }}
-                aria-label="复制"
-              >
-                <Icon name="copy" size="0.875rem" color="#C9C9C9" />
-              </button>
-            ) : null}
-          </div>
-          <div className="cf-drawer-value">
-            <pre className="cf-drawer-code">{step.commandLine || "—"}</pre>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// 配置变更流程组件:纵向流程图,步骤卡片依次加载(流光边框),
-// 支持条件分支、点击选中(详情侧边栏)、视图缩放
-// 时间线常量取自 FLOW_TIMING(与左侧 AI 问答步骤条联动共用同一节奏)
 function ChangeFlow(props) {
-  const steps = props.steps || [];
-  const autoPlay = props.autoPlay !== false;
-  const loadingMs =
-    props.loadingMs != null ? props.loadingMs : FLOW_TIMING.loadingMs;
-  const elapsed = useElapsed(autoPlay);
-
-  // 选中态:支持受控(selectedIndex)与非受控(内部状态 + 点击切换)
-  const [internalSelected, setInternalSelected] = useState(null);
-  const selectedIndex =
-    props.selectedIndex != null ? props.selectedIndex : internalSelected;
-
-  // 节点详情侧边栏
-  const [detailNode, setDetailNode] = useState(null);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const closeDetail = () => {
-    setDetailOpen(false);
-    if (props.selectedIndex == null) setInternalSelected(null);
-    if (props.onSelect) props.onSelect(null);
-  };
-  const selectAndOpen = (i, step) => {
-    if (props.selectedIndex == null) setInternalSelected(i);
-    if (props.onSelect) props.onSelect(i);
-    setDetailNode(step);
-    setDetailOpen(true);
-  };
-  const handleSelect = (i) => selectAndOpen(i, steps[i]);
-
   // 视图缩放
   const ZOOM_MIN = 0.5;
   const ZOOM_MAX = 1.5;
@@ -11001,24 +10167,6 @@ function ChangeFlow(props) {
     setZoom((z) => Math.min(ZOOM_MAX, Math.round((z + ZOOM_STEP) * 10) / 10));
   const zoomOut = () =>
     setZoom((z) => Math.max(ZOOM_MIN, Math.round((z - ZOOM_STEP) * 10) / 10));
-
-  const actions = props.actions || DEFAULT_ACTIONS;
-
-  // 顺序出现:上一张卡片「全部加载完成(含状态揭示)」后,箭头淡入,再轮到下一张
-  const APPEAR_DELAY_MS = FLOW_TIMING.appearDelay;
-  const STATUS_REVEAL_MS = FLOW_TIMING.revealMs;
-  const ARROW_GAP_MS = FLOW_TIMING.arrowGapMs;
-  const FADE_OUT_MS = 450;
-  const cycleMs = loadingMs + STATUS_REVEAL_MS + ARROW_GAP_MS;
-  const endDelay = autoPlay
-    ? (APPEAR_DELAY_MS + steps.length * cycleMs) / 1000
-    : 0.7 + steps.length * 0.5;
-  const flowDoneMs =
-    APPEAR_DELAY_MS +
-    Math.max(0, steps.length - 1) * cycleMs +
-    loadingMs +
-    FADE_OUT_MS;
-  const flowLoading = autoPlay && elapsed < flowDoneMs;
 
   return (
     <div className={`cf ${props.theme === "light" ? "cf--light" : ""}`}>
@@ -11038,151 +10186,110 @@ function ChangeFlow(props) {
       </header>
 
       <main className="cf-flow" style={{ transform: `scale(${zoom})` }}>
-        <div className="cf-terminal cf-anim" style={{ animationDelay: "0.3s" }}>
-          {props.startLabel || "开始"}
-        </div>
-        <div
-          className={`cf-arrow ${
-            flowLoading ? "cf-arrow--loading" : ""
-          } cf-anim`}
-          style={{ animationDelay: "0.4s" }}
-        />
-        {steps.map((step, i) => {
-          const appearAt = APPEAR_DELAY_MS + i * cycleMs;
-          const doneAt = appearAt + loadingMs;
-          const arrowAt = doneAt + STATUS_REVEAL_MS;
-          const loading = autoPlay && elapsed < doneAt;
-          const fading = autoPlay && !loading && elapsed < doneAt + FADE_OUT_MS;
-          const cardDelay = autoPlay ? appearAt / 1000 : 0.5 + i * 0.5;
-          const arrowDelay = autoPlay ? arrowAt / 1000 : 0.7 + i * 0.5;
-          // 三阶段加载:初始仅标题 → 加载动作标签 → 加载参数标签
-          const actionAt = appearAt + loadingMs * 0.33;
-          const paramsAt = appearAt + loadingMs * 0.66;
-          const showAction =
-            props.showAction != null
-              ? props.showAction
-              : !autoPlay || elapsed >= actionAt;
-          const showParams =
-            props.showParams != null
-              ? props.showParams
-              : !autoPlay || elapsed >= paramsAt;
-          // 分支节点:判断条件 + 多条分支
-          if (step.type === "branch") {
-            return (
-              <Fragment key={i}>
-                <div
-                  className="cf-branch cf-anim"
-                  style={{ animationDelay: `${cardDelay}s` }}
-                >
-                  <FlowCard
-                    step={{
-                      title: step.condition,
-                      action: step.action,
-                      params: step.params,
-                      commandLine: step.commandLine,
-                      no: step.no,
-                    }}
-                    index={i}
-                    loading={loading}
-                    fading={fading}
-                    delay={cardDelay}
-                    selected={false}
-                    onSelect={() =>
-                      selectAndOpen(i, {
-                        title: step.condition,
-                        action: step.action,
-                        params: step.params,
-                        commandLine: step.commandLine,
-                      })
-                    }
-                    showAction={showAction}
-                    showParams={showParams}
-                  />
-                  <div
-                    className="cf-branch-fork cf-anim"
-                    style={{ animationDelay: `${cardDelay + 0.1}s` }}
-                  >
-                    <svg viewBox="0 0 840 50" preserveAspectRatio="none">
-                      <path d="M420,0 V20 Q420,35 405,35 H215 Q200,35 200,50" />
-                      <path d="M420,0 V20 Q420,35 435,35 H625 Q640,35 640,50" />
-                    </svg>
-                    {step.branches.map((b, bi) => (
-                      <span
-                        key={bi}
-                        className={`cf-branch-label ${
-                          bi === 0
-                            ? "cf-branch-label--left"
-                            : "cf-branch-label--right"
-                        }`}
-                      >
-                        {b.label}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="cf-branch-cols">
-                    {step.branches.map((b, bi) => (
-                      <FlowCard
-                        key={bi}
-                        step={b.step}
-                        index={i}
-                        loading={loading}
-                        fading={fading}
-                        delay={cardDelay + 0.4 + bi * 0.2}
-                        selected={false}
-                        onSelect={() => selectAndOpen(i, b.step)}
-                        showAction={showAction}
-                        showParams={showParams}
-                      />
-                    ))}
-                  </div>
-                  <div
-                    className="cf-branch-join cf-anim"
-                    style={{ animationDelay: `${arrowDelay - 0.1}s` }}
-                  >
-                    <svg viewBox="0 0 840 50" preserveAspectRatio="none">
-                      <path d="M200,0 V20 Q200,35 215,35 H405 Q420,35 420,50" />
-                      <path d="M640,0 V20 Q640,35 625,35 H435 Q420,35 420,50" />
-                    </svg>
-                  </div>
-                </div>
-                <div
-                  className={`cf-arrow ${
-                    flowLoading ? "cf-arrow--loading" : ""
-                  } cf-anim`}
-                  style={{ animationDelay: `${arrowDelay}s` }}
-                />
-              </Fragment>
-            );
-          }
-          return (
-            <Fragment key={i}>
-              <FlowCard
-                step={step}
-                index={i}
-                loading={loading}
-                fading={fading}
-                delay={cardDelay}
-                selected={selectedIndex === i}
-                onSelect={handleSelect}
-                showAction={showAction}
-                showParams={showParams}
-              />
-              <div
-                className={`cf-arrow ${
-                  flowLoading ? "cf-arrow--loading" : ""
-                } cf-anim`}
-                style={{ animationDelay: `${arrowDelay}s` }}
-              />
-            </Fragment>
-          );
-        })}
-        <div
-          className="cf-terminal cf-anim"
-          style={{ animationDelay: `${endDelay}s` }}
-        >
-          {props.endLabel || "结束"}
-        </div>
+        {/* ===== 模块一:用户详情 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.25s" }}>
+          <ModuleHead tool="查询用户基本信息" />
+          <div className="cf-module-body">
+            <Panel title="用户详情" half>
+              {USER_DETAIL_ROWS.map((r) => (
+                <KvRow key={r.label} label={r.label} value={r.value} />
+              ))}
+            </Panel>
+            <Panel title="数字地图">
+              <Canvas />
+            </Panel>
+            <Panel title="User Access Statistics">
+              <Canvas />
+            </Panel>
+          </div>
+        </section>
+
+        {/* ===== 模块二:查询路径信息 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.4s" }}>
+          <ModuleHead tool="查询路径信息" />
+          <div className="cf-module-body">
+            <Panel title="路径信息" half>
+              <PathChain nodes={PATH_NODES} />
+            </Panel>
+            <Panel title="数字地图">
+              <Canvas />
+            </Panel>
+          </div>
+        </section>
+
+        {/* ===== 模块三:应用质量定界 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.55s" }}>
+          <ModuleHead tool="应用质量定界" />
+          <div className="cf-module-body">
+            <Panel title="数字地图">
+              <Canvas />
+            </Panel>
+            <div className="cf-panel-row">
+              <Panel title="平均丢包率趋势">
+                <Canvas />
+              </Panel>
+              <Panel title="平均时延趋势">
+                <Canvas />
+              </Panel>
+            </div>
+          </div>
+        </section>
+
+        {/* ===== 模块四:AP故障查询 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.7s" }}>
+          <ModuleHead tool="AP故障查询" />
+          <div className="cf-module-body">
+            <Panel title="数字地图">
+              <Canvas />
+            </Panel>
+          </div>
+        </section>
+
+        {/* ===== 模块五:无线异常流量分析 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.85s" }}>
+          <ModuleHead tool="无线异常流量分析" />
+          <div className="cf-module-body">
+            <Panel title="数字地图">
+              <Canvas />
+            </Panel>
+          </div>
+        </section>
+
+        {/* ===== 模块六:有线类问题排障 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1s" }}>
+          <ModuleHead tool="有线类问题排障" />
+          <div className="cf-module-body">
+            <Panel title="数字地图">
+              <Canvas />
+            </Panel>
+            <div className="cf-panel-grid">
+              <Panel title="端口状态">
+                <Canvas />
+              </Panel>
+              <Panel title="链路利用率">
+                <Canvas />
+              </Panel>
+              <Panel title="错包统计">
+                <Canvas />
+              </Panel>
+              <Panel title="光模块状态">
+                <Canvas />
+              </Panel>
+            </div>
+          </div>
+        </section>
+
+        {/* ===== 模块七:广域类问题排障 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1.15s" }}>
+          <ModuleHead tool="广域类问题排障" />
+          <div className="cf-module-body">
+            <Panel title="广域带宽利用率">
+              <Canvas />
+            </Panel>
+          </div>
+        </section>
       </main>
+
       <div className="cf-zoom">
         <button
           className="cf-zoom-btn"
@@ -11202,10 +10309,6 @@ function ChangeFlow(props) {
         >
           <Icon name="minus" size="0.875rem" />
         </button>
-      </div>
-
-      <div className={`cf-drawer ${detailOpen ? "cf-drawer--open" : ""}`}>
-        <DetailPanel step={detailNode} onClose={closeDetail} />
       </div>
     </div>
   );
