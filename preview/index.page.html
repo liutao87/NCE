@@ -6596,6 +6596,448 @@ input.ant-input.ant-input-sm {
   background: rgba(255, 255, 255, 0.08);
 }
 
+/* ==================================================================
+   网络排障步骤流(.ts-*) — 思考中/已完成思考内的 20 步骤条
+   自定义纵向步骤条:entry 行(node + body) + ts-line 显式垂直主线
+   主步骤与子步骤共享同一条主线(子步骤圆圈更小,圆心严格对齐 x=0.5rem)
+   ================================================================== */
+
+/* 步骤条容器 */
+.ts-steps {
+  margin: 0.5rem 0 0 0.375rem;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 单个步骤:堆叠的 entry 行(主 entry + 子 entry) */
+.ts-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- entry 行:node + body,水平排列 ---------- */
+.ts-entry {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+/* 垂直主线(显式 DOM 元素,非伪元素):从 node 圆心向下贯穿到 entry 底部,
+   自动连接到下一个 entry 的 node 圆心;最后 entry 的线由 :last-child 隐藏。
+   主线 x = 0.5rem,主 node(1rem,margin-left:0)与子 node(0.625rem,margin-left:0.1875rem)
+   的圆心都在 x=0.5rem → 主线严格对齐 */
+.ts-line {
+  position: absolute;
+  left: 0.5rem; /* 主线 x = node 圆心 */
+  top: 0.5rem; /* 主 node 圆心(1rem node 的中心)开始 */
+  bottom: 0; /* 延伸到 entry 底部,连接到下一 entry */
+  width: 1px;
+  background: rgba(174, 174, 174, 0.4);
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* 已完成 entry 的线:绿色 */
+.ts-entry.is-finish .ts-line {
+  background: var(--success);
+}
+
+/* 最后一个步骤的最后一个 entry:不画线(没有下一节点) */
+.ts-step:last-child .ts-entry:last-child .ts-line {
+  display: none;
+}
+
+/* 有子步骤的主 entry(步骤14/15/16):线从 node 底部(1rem)开始,不穿过/覆盖 node。
+   主 entry 的 node 是实心(is-finish),线从 node 底部开始可避免与 node 视觉融合。
+   子 entry 的线仍从 entry 顶部(top:0)开始,与主 entry 的线在边界处无缝衔接。 */
+.ts-step.is-group > .ts-entry:first-child .ts-line {
+  top: 1rem;
+}
+
+/* ---------- 主节点圆点:1rem(16px),margin-left:0 → 圆心 x=0.5rem ---------- */
+.ts-node {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--success);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.ts-node .ts-node-spark,
+.ts-node .ts-node-check {
+  display: none;
+  color: #ffffff;
+}
+
+/* 思考进行中:显示 sparkles 图标(高优先级覆盖 .answer-card svg) */
+.ts-step.is-think .ts-entry.is-process .ts-node-spark {
+  display: inline-flex;
+}
+
+/* 已完成 entry:实心圆 + 勾 */
+.ts-entry.is-finish .ts-node {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.ts-entry.is-finish .ts-node-check {
+  display: inline-flex;
+}
+
+/* 进行中 entry:呼吸光晕 */
+.ts-entry.is-process .ts-node {
+  animation: ac-dot-breathe 1.2s ease-in-out infinite;
+}
+
+/* ---------- entry 主体 ---------- */
+.ts-body {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 步骤标题行(可折叠的思考步骤为按钮,执行步骤为普通行) */
+.ts-head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: var(--on-surface);
+}
+
+.ts-head-title {
+  flex: 1 1 0;
+  min-width: 0;
+  font: var(--font-body-m);
+  font-weight: var(--font-weight-medium);
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ts-fold {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--on-surface-variant);
+}
+
+/* 步骤描述区:底部 padding 创造步骤间呼吸空间(线穿过 padding 连接下一节点) */
+.ts-desc {
+  padding-top: 0.375rem;
+  padding-bottom: 0.875rem;
+}
+
+.ts-step:last-child .ts-desc {
+  padding-bottom: 0.25rem;
+}
+
+/* 思考内容行:12px 灰色 */
+.ts-think-line {
+  margin: 0;
+  font: var(--font-body-s);
+  line-height: var(--line-height-md);
+  color: rgb(174, 174, 174);
+}
+
+.ts-think-line.is-live {
+  position: relative;
+}
+
+/* 执行步骤内容文本:14px 浅白 */
+.ts-exec-text {
+  margin: 0;
+  font: var(--font-body-m);
+  line-height: var(--line-height-lg);
+  color: rgb(201, 201, 201);
+  word-break: break-word;
+}
+
+.ts-exec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* ---------- 图标卡片 / 数字卡片(高 24px, 间距 8px, 宽随内容) ---------- */
+.ts-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem; /* 8px */
+}
+
+.ts-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.5rem; /* 24px */
+  padding: 0 0.5rem;
+  border-radius: 0.25rem;
+  background: rgba(174, 174, 174, 0.15);
+  font: var(--font-body-s);
+  color: rgb(201, 201, 201);
+  white-space: nowrap;
+}
+
+.ts-card-icon {
+  flex: 0 0 auto;
+  color: var(--primary);
+}
+
+.dark .ai-chat .ts-card-icon {
+  color: var(--color-link);
+}
+
+/* 图标卡片首段文案:白色 */
+.ts-card-part {
+  color: #ffffff;
+}
+
+/* 图标卡片第二段文案:颜色淡 + 与首段间隔 */
+.ts-card-part.is-dim {
+  color: rgba(201, 201, 201, 0.7);
+  margin-left: 0.25rem; /* 4px 间隔 */
+}
+
+/* 炫彩色卡片(仿真测试/复查结果):图标彩虹流转 */
+.ts-card.is-rainbow .ts-card-icon {
+  color: #ad66ff;
+  animation: ts-rainbow 3s linear infinite;
+}
+
+@keyframes ts-rainbow {
+  0% {
+    filter: hue-rotate(0deg);
+  }
+  100% {
+    filter: hue-rotate(360deg);
+  }
+}
+
+/* ---------- 子步骤(步骤 14/15/16 内, 圆形图标更小, 共享同一条主线) ---------- */
+
+/* 子 entry 行:与主 entry 结构一致, node 更小但通过 margin-left 居中到主线 x=0.5rem */
+.ts-entry.is-sub {
+  padding-top: 0.5rem; /* 子步骤上方间距(在 entry 内部,保证线穿过) */
+}
+
+/* 子 entry 的线:从 entry 顶部开始,与上一 entry 的线无缝衔接,
+   node(z-index:1) 覆盖线在 node 处的渲染 */
+.ts-entry.is-sub .ts-line {
+  top: 0;
+}
+
+/* 子节点圆点:0.625rem(10px),比主节点小,margin-left:0.1875rem → 圆心 x=0.5rem */
+.ts-sub-node {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: 0.625rem; /* 10px */
+  height: 0.625rem;
+  margin-left: 0.1875rem; /* (1rem - 0.625rem) / 2 = 0.1875rem,圆心对齐 x=0.5rem */
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--success);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.ts-sub-node .ts-sub-check {
+  display: none;
+  color: #ffffff;
+}
+
+/* 子 entry 进行中:呼吸光晕 */
+.ts-entry.is-sub.is-process .ts-sub-node {
+  animation: ac-dot-breathe 1.2s ease-in-out infinite;
+}
+
+/* 子 entry 已完成:实心圆 + 勾 */
+.ts-entry.is-sub.is-finish .ts-sub-node {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.ts-entry.is-sub.is-finish .ts-sub-check {
+  display: inline-flex;
+}
+
+/* 子 entry 主体 */
+.ts-sub-body {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-bottom: 0.625rem; /* 子步骤间距(在 entry 内部,保证线穿过) */
+}
+
+/* 最后一个步骤的最后一个子 entry:不需要底部间距 */
+.ts-step:last-child .ts-entry:last-child .ts-sub-body {
+  padding-bottom: 0.25rem;
+}
+
+.ts-sub-title {
+  font: var(--font-body-s);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-md);
+  color: #ffffff;
+  margin-bottom: 0.25rem;
+}
+
+.ts-sub-body .ts-exec-text {
+  font-size: var(--font-body-s);
+  line-height: var(--line-height-md);
+}
+
+.ts-sub-body .ts-cards {
+  margin-top: 0.375rem;
+}
+
+/* 确认下发按钮(步骤 16):背景 #0067D1, 白字 */
+.ts-confirm-btn {
+  margin-top: 0.625rem;
+  height: 2rem;
+  padding: 0 1rem;
+  border: none;
+  border-radius: 0.25rem;
+  background: #0067d1;
+  color: #ffffff;
+  font: var(--font-body-m);
+  cursor: pointer;
+  animation: msg-in 0.35s ease-out;
+}
+
+.ts-confirm-btn:hover {
+  background: #2a86e6;
+}
+
+/* ---------- 总结区域(分割线 + 标题 + 文案 + 结果卡片 + 提示) ---------- */
+.ts-summary {
+  margin-top: 0.25rem;
+}
+
+.ts-divider {
+  height: 1px;
+  margin: 0.5rem 0 0.875rem;
+  background: rgba(174, 174, 174, 0.3);
+}
+
+.ts-summary-title {
+  font: var(--font-body-m);
+  font-weight: var(--font-weight-semibold);
+  color: var(--on-surface);
+  margin-bottom: 0.5rem;
+}
+
+.ts-summary-text {
+  margin: 0 0 0.75rem;
+  font: var(--font-body-m);
+  line-height: var(--line-height-lg);
+  color: rgb(201, 201, 201);
+}
+
+/* 结果卡片:左侧图标 + 右侧标题/标签/描述 */
+.ts-result-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(
+    135deg,
+    rgba(102, 159, 255, 0.18),
+    rgba(123, 103, 255, 0.18)
+  );
+}
+
+.ts-result-icon {
+  flex: 0 0 auto;
+  color: var(--success);
+}
+
+.ts-result-body {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ts-result-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.ts-result-title {
+  font: var(--font-body-m);
+  font-weight: var(--font-weight-medium);
+  color: var(--on-surface);
+}
+
+.ts-result-tag {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 1.25rem;
+  padding: 0 0.5rem;
+  border-radius: 0.25rem;
+  background: rgba(9, 170, 113, 0.18);
+  color: var(--success);
+  font-size: 0.75rem;
+}
+
+.ts-result-desc {
+  margin: 0;
+  font: var(--font-body-m);
+  line-height: var(--line-height-lg);
+  color: rgb(201, 201, 201);
+  word-break: break-word;
+}
+
+/* 高亮指标文案:线性渐变色(12% #FF9466, 52% #AD66FF, 100% #668FFF) */
+.ts-result-highlight {
+  background: linear-gradient(
+    90deg,
+    #ff9466 12%,
+    #ad66ff 52%,
+    #668fff 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: var(--font-weight-medium);
+}
+
+/* 提示文案:"如需分析可" 比纯白稍暗, "生成诊断报告" 浅蓝色 */
+.ts-hint {
+  margin: 0.625rem 0 0;
+  font: var(--font-body-s);
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.ts-hint-link {
+  color: #6bb5ff;
+  cursor: pointer;
+}
+
+.ts-hint-link:hover {
+  color: #8ac8ff;
+}
+
 
 /* 内容生成画布:顶部工具栏 + 标题「意图确认」+ 内容生成区 */
 
@@ -7573,22 +8015,23 @@ function useApp() {
     "book-open": [["path",{"d":"M12 5v16"}],["path",{"d":"M20.001 19A2 2 0 0022 17V5a2 2 0 00-1.999-2L16 3.002A5 5 0 0012 5a5 5 0 00-4-2H4a2 2 0 00-2 2v12a2 2 0 001.999 2H8a5 5 0 014 2 5 5 0 014-2z"}]],
     "bot": [["path",{"d":"M12 8V4H8"}],["rect",{"width":"16","height":"12","x":"4","y":"8","rx":"2"}],["path",{"d":"M2 14h2"}],["path",{"d":"M20 14h2"}],["path",{"d":"M15 13v2"}],["path",{"d":"M9 13v2"}]],
     "bug": [["path",{"d":"M12 20v-9"}],["path",{"d":"M14 7a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4z"}],["path",{"d":"M14.12 3.88 16 2"}],["path",{"d":"M21 21a4 4 0 0 0-3.81-4"}],["path",{"d":"M21 5a4 4 0 0 1-3.55 3.97"}],["path",{"d":"M22 13h-4"}],["path",{"d":"M3 21a4 4 0 0 1 3.81-4"}],["path",{"d":"M3 5a4 4 0 0 0 3.55 3.97"}],["path",{"d":"M6 13H2"}],["path",{"d":"m8 2 1.88 1.88"}],["path",{"d":"M9 7.13V6a3 3 0 1 1 6 0v1.13"}]],
+    "chart-column": [["path",{"d":"M3 3v16a2 2 0 0 0 2 2h16"}],["path",{"d":"M18 17V9"}],["path",{"d":"M13 17V5"}],["path",{"d":"M8 17v-3"}]],
     "check": [["path",{"d":"M20 6 9 17l-5-5"}]],
     "chevron-down": [["path",{"d":"m6 9 6 6 6-6"}]],
     "chevron-up": [["path",{"d":"m18 15-6-6-6 6"}]],
+    "circle-check-big": [["path",{"d":"M21.801 10A10 10 0 1 1 17 3.335"}],["path",{"d":"m9 11 3 3L22 4"}]],
     "circle-question-mark": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"}],["path",{"d":"M12 17h.01"}]],
-    "clipboard-list": [["rect",{"width":"8","height":"4","x":"8","y":"2","rx":"1","ry":"1"}],["path",{"d":"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"}],["path",{"d":"M12 11h4"}],["path",{"d":"M12 16h4"}],["path",{"d":"M8 11h.01"}],["path",{"d":"M8 16h.01"}]],
-    "copy": [["rect",{"width":"14","height":"14","x":"8","y":"8","rx":"2","ry":"2"}],["path",{"d":"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"}]],
     "ellipsis": [["circle",{"cx":"12","cy":"12","r":"1"}],["circle",{"cx":"19","cy":"12","r":"1"}],["circle",{"cx":"5","cy":"12","r":"1"}]],
     "eye": [["path",{"d":"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"}],["circle",{"cx":"12","cy":"12","r":"3"}]],
     "file-text": [["path",{"d":"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"}],["path",{"d":"M14 2v5a1 1 0 0 0 1 1h5"}],["path",{"d":"M10 9H8"}],["path",{"d":"M16 13H8"}],["path",{"d":"M16 17H8"}]],
-    "git-branch": [["path",{"d":"M15 6a9 9 0 0 0-9 9V3"}],["circle",{"cx":"18","cy":"6","r":"3"}],["circle",{"cx":"6","cy":"18","r":"3"}]],
+    "gauge": [["path",{"d":"m12 14 4-4"}],["path",{"d":"M3.34 19a10 10 0 1 1 17.32 0"}]],
     "globe": [["circle",{"cx":"12","cy":"12","r":"10"}],["path",{"d":"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"}],["path",{"d":"M2 12h20"}]],
     "layout-dashboard": [["rect",{"width":"7","height":"9","x":"3","y":"3","rx":"1"}],["rect",{"width":"7","height":"5","x":"14","y":"3","rx":"1"}],["rect",{"width":"7","height":"9","x":"14","y":"12","rx":"1"}],["rect",{"width":"7","height":"5","x":"3","y":"16","rx":"1"}]],
     "layout-template": [["rect",{"width":"18","height":"7","x":"3","y":"3","rx":"1"}],["rect",{"width":"9","height":"7","x":"3","y":"14","rx":"1"}],["rect",{"width":"5","height":"7","x":"16","y":"14","rx":"1"}]],
     "link": [["path",{"d":"M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"}],["path",{"d":"M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"}]],
     "loader-circle": [["path",{"d":"M21 12a9 9 0 1 1-6.219-8.56"}]],
     "lock": [["rect",{"width":"18","height":"11","x":"3","y":"11","rx":"2","ry":"2"}],["path",{"d":"M7 11V7a5 5 0 0 1 10 0v4"}]],
+    "map": [["path",{"d":"M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"}],["path",{"d":"M15 5.764v15"}],["path",{"d":"M9 3.236v15"}]],
     "map-pin": [["path",{"d":"M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"}],["circle",{"cx":"12","cy":"10","r":"3"}]],
     "maximize-2": [["path",{"d":"M15 3h6v6"}],["path",{"d":"m21 3-7 7"}],["path",{"d":"m3 21 7-7"}],["path",{"d":"M9 21H3v-6"}]],
     "menu": [["path",{"d":"M4 5h16"}],["path",{"d":"M4 12h16"}],["path",{"d":"M4 19h16"}]],
@@ -7600,6 +8043,7 @@ function useApp() {
     "plus": [["path",{"d":"M5 12h14"}],["path",{"d":"M12 5v14"}]],
     "refresh-cw": [["path",{"d":"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"}],["path",{"d":"M21 3v5h-5"}],["path",{"d":"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"}],["path",{"d":"M8 16H3v5"}]],
     "rotate-cw": [["path",{"d":"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"}],["path",{"d":"M21 3v5h-5"}]],
+    "route": [["circle",{"cx":"6","cy":"19","r":"3"}],["path",{"d":"M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15"}],["circle",{"cx":"18","cy":"5","r":"3"}]],
     "scale": [["path",{"d":"M12 3v18"}],["path",{"d":"m19 8 3 8a5 5 0 0 1-6 0zV7"}],["path",{"d":"M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"}],["path",{"d":"m5 8 3 8a5 5 0 0 1-6 0zV7"}],["path",{"d":"M7 21h10"}]],
     "search": [["path",{"d":"m21 21-4.34-4.34"}],["circle",{"cx":"11","cy":"11","r":"8"}]],
     "send": [["path",{"d":"M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"}],["path",{"d":"m21.854 2.147-10.94 10.939"}]],
@@ -7610,8 +8054,6 @@ function useApp() {
     "sparkles": [["path",{"d":"M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"}],["path",{"d":"M20 2v4"}],["path",{"d":"M22 4h-4"}],["circle",{"cx":"4","cy":"20","r":"2"}]],
     "split": [["path",{"d":"M16 3h5v5"}],["path",{"d":"M8 3H3v5"}],["path",{"d":"M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3"}],["path",{"d":"m15 9 6-6"}]],
     "sun": [["circle",{"cx":"12","cy":"12","r":"4"}],["path",{"d":"M12 2v2"}],["path",{"d":"M12 20v2"}],["path",{"d":"m4.93 4.93 1.41 1.41"}],["path",{"d":"m17.66 17.66 1.41 1.41"}],["path",{"d":"M2 12h2"}],["path",{"d":"M20 12h2"}],["path",{"d":"m6.34 17.66-1.41 1.41"}],["path",{"d":"m19.07 4.93-1.41 1.41"}]],
-    "thumbs-down": [["path",{"d":"M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"}],["path",{"d":"M17 14V2"}]],
-    "thumbs-up": [["path",{"d":"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"}],["path",{"d":"M7 10v12"}]],
     "timer": [["line",{"x1":"10","x2":"14","y1":"2","y2":"2"}],["line",{"x1":"12","x2":"15","y1":"14","y2":"11"}],["circle",{"cx":"12","cy":"14","r":"8"}]],
     "trash-2": [["path",{"d":"M10 11v6"}],["path",{"d":"M14 11v6"}],["path",{"d":"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"}],["path",{"d":"M3 6h18"}],["path",{"d":"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"}]],
     "user": [["path",{"d":"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"}],["circle",{"cx":"12","cy":"7","r":"4"}]],
@@ -9153,6 +9595,263 @@ const AI_FINAL_RESULT = [
   Object.assign(__export, { AI_CARD_GROUPS, AI_THINKING_TEXT, AI_SUBTHINK_TEXT, AI_NETRES_DESC, AI_NETRES_TAGS, AI_TASK_PLAN, AI_FINAL_RESULT });
 })();
 
+/* ===== src/mock/troubleshoot.js ===== */
+(function () {
+// Layer 2: 网络排障流程 mock 数据 — AI 回复卡片步骤流(7 阶段 / 20 步骤)
+// 思考步骤(think): 标题"思考中"→"已完成", 内容逐字打印, 完成后可折叠
+// 执行步骤(exec): 标题"执行「...」工具", 内容 + 图标卡片/数字卡片
+// 子步骤(subs): 步骤 14/15/16 各含 2 个子步骤(优化方案推荐 / 执行结果)
+// 图标卡片: 高 24px, 间距 8px, 宽随内容; 两段文案间隔, 后段颜色淡
+
+const TS_STEPS = [
+  // ---- 阶段 1: 定位主体与基础信息 ----
+  {
+    id: 1,
+    kind: "think",
+    lines: [
+      "技能已加载。现在按照应用体验排障工作流执行",
+      "首先，开启阶段1：定位主体与基础信息，执行查询用户信息工具",
+    ],
+  },
+  {
+    id: 2,
+    kind: "exec",
+    title: "执行「查询用户基本信息」工具",
+    content:
+      "已成功执行，用户“智能办公电脑”通过SSID-Live连接至实验室的AP-1，IP是10.26.120.249，时延 >100ms，丢包较高",
+    cards: [
+      { kind: "icon", icon: "user", parts: ["用户详情"] },
+      { kind: "num", text: "+2" },
+    ],
+  },
+  // ---- 阶段 2: 提取完整网络 ----
+  {
+    id: 3,
+    kind: "think",
+    lines: [
+      "已获取用户信息，用户存在明显质量问题",
+      "现在进入阶段二：提取完整网络，执行查询路径信息工具",
+    ],
+  },
+  {
+    id: 4,
+    kind: "exec",
+    title: "执行「查询路径信息」工具",
+    content:
+      "已成功执行 查询路径信息工具，已获取用户端到应用服务端的完整网络节点拓扑链路信息，完整路径Client（10.26.120.249）-> AP（AP-1）->ACC（ACC-1）->AGG(AGG-1)->Core(Core)->FW（Fw）-> 应用",
+    cards: [
+      { kind: "icon", icon: "route", parts: ["关联关系", "路径信息"] },
+      { kind: "num", text: "+1" },
+    ],
+  },
+  // ---- 阶段 3: 异常定界 ----
+  {
+    id: 5,
+    kind: "think",
+    lines: [
+      "已获取完整网络拓扑",
+      "现在进入阶段三：异常定界，执行应用质量定界工具，查询用户使用数采公有云应用的时延和丢包情况",
+    ],
+  },
+  {
+    id: 6,
+    kind: "exec",
+    title: "执行「应用质量定界」工具",
+    content:
+      "已成功执行“应用质量定界”工具，已获取用户接入网络全链路的时延和丢包指标数据，无线侧AP-1丢包30.0%，时延70ms、接入ACC-1-汇聚AGG-1侧丢包20.0% ，时延1ms、广域侧丢包20.0% ，时延30ms",
+    cards: [
+      { kind: "icon", icon: "map", parts: ["数字地图", "应用质量还原"] },
+      { kind: "num", text: "+2" },
+    ],
+  },
+  // ---- 阶段 4: 无线网络排障 ----
+  {
+    id: 7,
+    kind: "think",
+    lines: [
+      "无线侧、接入-汇聚侧、广域侧均存在较高丢包需要进一步诊断",
+      "现在进入阶段四：无线网络网络排障，先排查无线侧问题AP-1",
+    ],
+  },
+  {
+    id: 8,
+    kind: "exec",
+    title: "执行「AP故障查询」工具",
+    content: "已成功执行“AP故障查询”工具，发现空口利用率偏高（95%）",
+    cards: [
+      { kind: "icon", icon: "map", parts: ["数字地图", "AP故障定位"] },
+    ],
+  },
+  {
+    id: 9,
+    kind: "exec",
+    title: "执行「无线异常流量分析」工具",
+    content:
+      "已成功执行“无线异常流量分析”工具，经过“异常流识别算法”，发现AP-1下存在高流量客户“王博”，正在进行大文件上传",
+    cards: [
+      { kind: "icon", icon: "map", parts: ["数字地图", "无线故障定位"] },
+    ],
+  },
+  {
+    id: 10,
+    kind: "exec",
+    title: "执行「有线类问题排障」工具",
+    content:
+      "已成功执行“有线类问题排障”工具，经过“光模块异常分析算法”发现光链路亚健康，收光功率持续劣化（ACC-1侧约-40.0dBm,严重劣化），疑似光纤损伤",
+    cards: [
+      { kind: "icon", icon: "map", parts: ["数字地图", "有线故障定位"] },
+      { kind: "num", text: "+4" },
+    ],
+  },
+  {
+    id: 11,
+    kind: "exec",
+    title: "执行「广域类问题排障」工具",
+    content: "已成功执行“广域类问题排障”工具，发现出口带宽利用率100%",
+    cards: [
+      { kind: "icon", icon: "gauge", parts: ["广域带宽利用率"] },
+    ],
+  },
+  {
+    id: 12,
+    kind: "exec",
+    title: "执行「广域异常流分析」工具",
+    content:
+      "已成功执行“广域异常流分析”工具，基于历史流量建模，实时异常流量检测。发现同样由于存在高流量客户“王博”，正在进行大文件上传",
+    cards: [
+      { kind: "icon", icon: "chart-column", parts: ["应用流量分析"] },
+    ],
+  },
+  // ---- 阶段 5: 故障修复 ----
+  {
+    id: 13,
+    kind: "think",
+    lines: [
+      "综合诊断故障根因为“本身有线口光纤存在损伤，多人连接在同一个AP上，同时存在大文件上传，导致AP空口利用率偏高、WAN侧带宽不足，引发体验问题”",
+      "现在进入阶段五：故障修复，综合故障根因，我们将进行从无线、有线、广域的全面保障",
+    ],
+  },
+  {
+    id: 14,
+    kind: "exec",
+    title: "执行「无线优化方案下发」工具",
+    subs: [
+      {
+        title: "优化方案推荐",
+        content: "空口侧对大流量用户进行限速处理，释放空口资源",
+        cards: [{ kind: "icon", icon: "map", parts: ["数字地图", "方案推荐"] }],
+      },
+      {
+        title: "执行结果",
+        content: "将王博的电脑由100Mbps限速至20Mbps，空口利用率降低至30%",
+        cards: [{ kind: "icon", icon: "map", parts: ["数字地图", "执行结果"] }],
+      },
+    ],
+  },
+  {
+    id: 15,
+    kind: "exec",
+    title: "执行「广域优化方案下发」工具",
+    subs: [
+      {
+        title: "优化方案推荐",
+        content: "结合广域优化算法，自动生成基于应用的广域选路策略与大流量抑制策略",
+        cards: [{ kind: "icon", icon: "map", parts: ["数字地图", "方案推荐"] }],
+      },
+      {
+        title: "执行结果",
+        content: "实现将大文件下载流切换至联通专线",
+        cards: [{ kind: "icon", icon: "map", parts: ["数字地图", "执行结果"] }],
+      },
+    ],
+  },
+  {
+    id: 16,
+    kind: "exec",
+    title: "执行「有线优化方案下发」工具",
+    confirm: true,
+    subs: [
+      {
+        title: "优化方案推荐",
+        content: "将有线链路切换至备用链路，优先保证有线业务正常",
+        cards: [{ kind: "icon", icon: "map", parts: ["数字地图", "方案推荐"] }],
+      },
+      {
+        title: "执行结果",
+        content: "已将通过汇聚交换机2的路线切换至汇聚交换机1，业务正常",
+        cards: [{ kind: "icon", icon: "map", parts: ["数字地图", "执行结果"] }],
+      },
+    ],
+  },
+  // ---- 阶段 6: 仿真测试 ----
+  {
+    id: 17,
+    kind: "think",
+    lines: [
+      "现在进入阶段六：基于高清网络数字地图和AI仿真算法，对业务进行仿真测试",
+    ],
+  },
+  {
+    id: 18,
+    kind: "exec",
+    title: "执行「iFlow仿真」工具",
+    content:
+      "已成功执行“Flow仿真”工具，按照WIFI分布，自动选择STA模式AP进行覆盖测试，对AP进行模式切换，并发起仿真验证",
+    cards: [
+      { kind: "icon", icon: "map", parts: ["数字地图", "仿真测试"], rainbow: true },
+    ],
+  },
+  // ---- 阶段 7: 复查指标 ----
+  {
+    id: 19,
+    kind: "think",
+    lines: [
+      "现在进入阶段七：检查用户使用数采公有云应用的最新的时延和丢包情况",
+    ],
+  },
+  {
+    id: 20,
+    kind: "exec",
+    title: "执行「应用质量定界」工具",
+    content:
+      "已成功执行“应用质量定界”工具，已获取用户接入网络全链路的时延和丢包指标数据，无线侧AP-1丢包0.1%，时延10ms、接入ACC-1-汇聚AGG-1侧丢包0.0% ，时延0.2ms、广域侧丢包1.0% ，时延1ms",
+    cards: [
+      { kind: "icon", icon: "map", parts: ["数字地图", "执行结果"], rainbow: true },
+      { kind: "num", text: "+2" },
+    ],
+  },
+];
+
+// 阶段映射:每个思考步骤对应的执行步骤列表(用于判断思考是否已"已完成")
+// 一个思考步骤的"已完成"状态 = 其阶段内所有执行步骤均已越过
+const TS_PHASES = [
+  { think: 1, execs: [2] },
+  { think: 3, execs: [4] },
+  { think: 5, execs: [6] },
+  { think: 7, execs: [8, 9, 10, 11, 12] },
+  { think: 13, execs: [14, 15, 16] },
+  { think: 17, execs: [18] },
+  { think: 19, execs: [20] },
+];
+
+// 总结区域数据(全部步骤完成后展示)
+const TS_SUMMARY = {
+  title: "总结",
+  text:
+    "智能办公电脑数据传输画面卡顿的问题已解决，现在用户直播机器人可以流畅直播。为解决用户反馈的问题，对广域、无线、有线的全面检测，发现 3 处异常，已自动修复，并检查网络已完全恢复正常。以下是业务恢复总结。您可以按需查看并生成处置报告",
+  result: {
+    title: "智能办公电脑数据传输画面体验",
+    tag: "已处置",
+    descPre:
+      "通过对无线侧异常大流量、广域带宽不足、交换机间光纤损伤3个异常事件处置。智能办公电脑传输画面体验恢复正常。智能VR终端当前指标：",
+    descHighlight: "时延10ms，丢包0.1%",
+  },
+  hintPre: "如需分析可",
+  hintLink: "生成诊断报告",
+};
+  Object.assign(__export, { TS_STEPS, TS_PHASES, TS_SUMMARY });
+})();
+
 /* ===== src/views/ai-view/use-typewriter.js ===== */
 (function () {
   const { useEffect, useState } = React;
@@ -9186,412 +9885,314 @@ function useTypewriter(text, { runKey = 0, speed = 1, enabled = true } = {}) {
 /* ===== src/views/ai-view/answer-card.jsx ===== */
 (function () {
   const { useEffect, useRef, useState } = React;
-  const { Steps } = antd;
-  const { Icon, useApp, AI_THINKING_TEXT, AI_NETRES_DESC, AI_NETRES_TAGS, AI_TASK_PLAN, AI_FINAL_RESULT, LEAF_STEPS, FLOW_TIMING, useTypewriter } = __export;
-// 每个匹配动作对应的不同实色图标 + 颜色(彩色,每个不一样)
-const ACTION_ICON_STYLES = [
-  { icon: "search", color: "#5ca2e9" },
-  { icon: "plus", color: "#a78bfa" },
-  { icon: "link", color: "#55ccd9" },
-  { icon: "git-branch", color: "#f69e39" },
-  { icon: "settings", color: "#8ecf5c" },
-  { icon: "network", color: "#ed448a" },
-  { icon: "send", color: "#f4840c" },
-];
+  const { Icon, useApp, TS_STEPS, TS_PHASES, TS_SUMMARY, useTypewriter } = __export;
+// 计算已完成的思考步骤 id 集合:其阶段内最后一个执行步骤的索引已被越过
+function getCompletedThinks(stepIdx) {
+  const completed = new Set();
+  for (const phase of TS_PHASES) {
+    const lastExecId = phase.execs[phase.execs.length - 1];
+    const lastExecIdx = TS_STEPS.findIndex((s) => s.id === lastExecId);
+    if (stepIdx > lastExecIdx) completed.add(phase.think);
+  }
+  return completed;
+}
 
-
-// 阶段顺序表:用于判断某个区块是否已进入展示时机
-const STAGE_SEQ = [
-  "wait",
-  "thinking",
-  "thinkDone",
-  "skill",
-  "steps1",
-  "orchestrate",
-  "plancard",
-  "confirm",
-  "runSync",
-  "result",
-  "done",
-];
-const atLeast = (stage, target) =>
-  STAGE_SEQ.indexOf(stage) >= STAGE_SEQ.indexOf(target);
-
-// 与右侧流程组件同步的小步骤数据(由 LEAF_STEPS 派生,数量一致)
-const SMALL_STEPS = LEAF_STEPS.map((s, i) => ({
-  no: i + 1,
-  title: s.type === "branch" ? s.condition : s.title,
-  subs:
-    s.type === "branch"
-      ? ["条件分支", "判断设备版本并路由"]
-      : i === 0
-        ? ["固定步骤", "获取设备的厂商、型号等信息"]
-        : ["固定步骤", s.action],
-}));
-
-// 推导动作参数表格数据(与右侧流程步骤同数量)
-const ACTION_ROWS = LEAF_STEPS.map((s, i) => ({
-  action: s.action,
-  step: `${i + 1}.${s.type === "branch" ? s.condition : s.title}`,
-  param: (s.params && s.params[0]) || "—",
-}));
-
-// 打印中文字的渲染:文字保持原色,上方覆盖一层与原文完全重叠的
-// 小矩形渐变蒙层(青→蓝→紫→粉),仅末端约 11em 露出彩色光带
-function liveContent(text, typing) {
-  if (!typing || !text) return text;
+// ---------- 图标卡片 / 数字卡片(高 24px, 间距 8px, 宽随内容) ----------
+function CardsRow({ cards }) {
+  if (!cards || !cards.length) return null;
   return (
-    <>
-      {text}
-      <span className="tw-caret" />
-      <span className="tw-veil" aria-hidden="true">
-        {text}
-      </span>
-    </>
+    <div className="ts-cards">
+      {cards.map((c, i) => {
+        if (c.kind === "icon") {
+          const cls = ["ts-card", "is-icon"];
+          if (c.tint === "warn") cls.push("is-warn");
+          if (c.rainbow) cls.push("is-rainbow");
+          return (
+            <span key={i} className={cls.join(" ")}>
+              <Icon name={c.icon} size="0.75rem" className="ts-card-icon" />
+              {c.parts.map((p, pi) => (
+                <span
+                  key={pi}
+                  className={pi === 1 ? "ts-card-part is-dim" : "ts-card-part"}
+                >
+                  {p}
+                </span>
+              ))}
+            </span>
+          );
+        }
+        return (
+          <span key={i} className="ts-card is-num">
+            {c.text}
+          </span>
+        );
+      })}
+    </div>
   );
 }
 
-// 打印文本渲染:按行拆分;打印中的末行覆盖渐变蒙层 + 光标闪烁
-function TwBlock({ shown, typing }) {
+// ---------- 思考步骤节点 ----------
+// 单个 entry 行: node + body(标题 + 打印内容); 可折叠
+// ts-line 是显式 DOM 线元素(非伪元素),从 node 圆心向下到底部,连接下一 entry
+function ThinkStep({ step, isDone, shown, typing, collapsed, onToggle }) {
   const lines = shown.split("\n");
+  const entryState = isDone ? "is-finish" : "is-process";
   return (
-    <div className="ac-tw">
-      {lines.map((line, idx) => {
-        const live = typing && idx === lines.length - 1;
-        const cls = [
-          line.indexOf("· ") === 0 ? "is-item" : "",
-          live ? "is-live" : "",
-        ]
-          .filter(Boolean)
-          .join(" ");
-        return (
-          <p key={idx} className={cls ? `ac-tw-line ${cls}` : "ac-tw-line"}>
-            {live ? liveContent(line, true) : line || "\u00A0"}
-          </p>
-        );
-      })}
-    </div>
-  );
-}
-
-// 小段文字打印组件(挂载即开始逐字打印,打印完成回调 onDone)
-function TwText({ text, speed = 1, onDone }) {
-  const { shown, done } = useTypewriter(text, { speed });
-  const firedRef = useRef(false);
-
-  useEffect(() => {
-    if (done && !firedRef.current) {
-      firedRef.current = true;
-      if (onDone) onDone();
-    }
-  }, [done]);
-
-  return <span className="tw-live">{liveContent(shown, !done)}</span>;
-}
-
-// ---------- 步骤一:网络资源确定 描述 ----------
-function NetResDesc() {
-  return (
-    <div className="ac-netres">
-      <div className="ac-netres-line">
-        <Icon name="file-text" size="0.75rem" className="ac-netres-file" />
-        <span className="ac-netres-text">{AI_NETRES_DESC}</span>
-      </div>
-      <div className="ac-netres-tags">
-        {AI_NETRES_TAGS.map((t) => (
-          <span key={t.label} className="ac-netres-tag">
-            <Icon name={t.icon} size="0.75rem" />
-            <span>{t.label}</span>
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ---------- 步骤三:规划步骤生成(与右侧流程同步加载的小步骤) ----------
-function SmallStepsList({ shown }) {
-  return (
-    <div className="ac-small-steps">
-      {SMALL_STEPS.slice(0, shown).map((s) => (
-        <div key={s.no} className="ac-small-step">
-          <div className="ac-small-title">
-            {s.no}.{s.title}
-          </div>
-          {s.subs.map((sub, i) => (
-            <div key={i} className="ac-small-sub">
-              <span className={i === 0 ? "ac-small-dot" : "ac-small-dot is-dim"} />
-              <span>{sub}</span>
+    <div
+      className={"ts-step is-think " + (isDone ? "is-finish" : "is-process")}
+    >
+      <div className={"ts-entry " + entryState}>
+        <span className="ts-line" />
+        <span className="ts-node">
+          <Icon name="sparkles" size="0.625rem" className="ts-node-spark" />
+          <Icon name="check" size="0.625rem" className="ts-node-check" />
+        </span>
+        <div className="ts-body">
+          <button type="button" className="ts-head" onClick={onToggle}>
+            <span className="ts-head-title">{isDone ? "已完成" : "思考中"}</span>
+            <span className="ts-fold">
+              <Icon
+                name={collapsed ? "chevron-down" : "chevron-up"}
+                size="0.75rem"
+              />
+            </span>
+          </button>
+          {!collapsed ? (
+            <div className="ts-desc">
+              {lines.map((line, i) => {
+                const live = typing && i === lines.length - 1;
+                return (
+                  <p
+                    key={i}
+                    className={live ? "ts-think-line is-live" : "ts-think-line"}
+                  >
+                    {line || "\u00A0"}
+                    {live ? <span className="tw-caret" /> : null}
+                  </p>
+                );
+              })}
             </div>
-          ))}
+          ) : null}
         </div>
-      ))}
-    </div>
-  );
-}
-
-// ---------- 步骤四:推导动作参数(表格区域) ----------
-function ActionTable() {
-  return (
-    <div className="ac-table">
-      <div className="ac-table-head">
-        <span className="ac-table-hcell is-action">匹配动作</span>
-        <span className="ac-table-hcell is-step">对应步骤</span>
-        <span className="ac-table-hcell is-param">匹配参数</span>
       </div>
-      {ACTION_ROWS.map((r, i) => {
-        const iconStyle = ACTION_ICON_STYLES[i % ACTION_ICON_STYLES.length];
-        return (
-          <div
-            key={i}
-            className="ac-table-row"
-            style={{ animationDelay: `${i * 150}ms` }}
-          >
-            <span className="ac-table-cell is-action">
-              <span className="ac-table-chip">
-                <Icon
-                  name={iconStyle.icon}
-                  size="0.75rem"
-                  color={iconStyle.color}
-                  strokeWidth={2.5}
-                />
-                {r.action}
-              </span>
-            </span>
-            <span className="ac-table-cell is-step">{r.step}</span>
-            <span className="ac-table-cell is-param">
-              <span className="ac-table-chip is-bare">{r.param}</span>
-            </span>
-          </div>
-        );
-      })}
     </div>
   );
 }
 
-// 结果卡片:彩色文档图标 + 标题/待决策标签/下载 + 时间描述 + 确认/忽略按钮
-function ResultCard() {
-  const [status, setStatus] = useState(null); // null | confirmed | ignored
-
+// ---------- 执行步骤节点(含可选子步骤) ----------
+// 主 entry + 子 entry 共享同一条主线(ts-line 显式 DOM 线元素贯穿)
+// 主 node(1rem) 与子 node(0.625rem) 都通过 margin-left 使圆心在 x=0.5rem
+function ExecStep({ step, isCurrent, subIdx, confirmed, onConfirm }) {
+  const subs = step.subs;
+  const stepState = isCurrent ? "is-process" : "is-finish";
+  const visibleSubCount = subs ? (isCurrent ? subIdx + 1 : subs.length) : 0;
   return (
-    <div className="ac-result-card reveal">
-      <svg
-        className="rc-doc-icon"
-        width="32"
-        height="32"
-        viewBox="0 0 32 32"
-        aria-hidden="true"
-        focusable="false"
-      >
-        <defs>
-          <linearGradient id="rc-doc-grad" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#4f8bff" />
-            <stop offset="100%" stopColor="#1e5fd8" />
-          </linearGradient>
-        </defs>
-        <rect x="5" y="2" width="22" height="28" rx="3" fill="url(#rc-doc-grad)" />
-        <path d="M20 2 L27 9 L20 9 Z" fill="rgba(255, 255, 255, 0.35)" />
-        <text
-          x="16"
-          y="19.5"
-          textAnchor="middle"
-          fontSize="10.5"
-          fontWeight="700"
-          fill="#ffffff"
-          fontFamily="inherit"
-        >
-          W
-        </text>
-        <rect x="9" y="23" width="6" height="1.5" rx="0.75" fill="rgba(255, 255, 255, 0.55)" />
-        <rect x="17" y="23" width="6" height="1.5" rx="0.75" fill="rgba(255, 255, 255, 0.3)" />
-      </svg>
+    <div className={"ts-step is-exec " + stepState + (subs ? " is-group" : "")}>
+      {/* 主 entry:大圆点 + 标题(+ 简单内容) */}
+      <div className={"ts-entry is-finish"}>
+        <span className="ts-line" />
+        <span className="ts-node">
+          <Icon name="check" size="0.625rem" className="ts-node-check" />
+        </span>
+        <div className="ts-body">
+          <div className="ts-head">
+            <span className="ts-head-title">{step.title}</span>
+          </div>
+          {!subs ? (
+            <div className="ts-desc">
+              <div className="ts-exec reveal">
+                {step.content ? (
+                  <p className="ts-exec-text">{step.content}</p>
+                ) : null}
+                <CardsRow cards={step.cards} />
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+      {/* 子 entry:小圆点 + 子标题/内容,共享同一条主线 */}
+      {subs
+        ? subs.slice(0, visibleSubCount).map((sub, i) => {
+            const subState =
+              !isCurrent || i < subIdx ? "is-finish" : "is-process";
+            return (
+              <div
+                key={i}
+                className={"ts-entry is-sub reveal " + subState}
+              >
+                <span className="ts-line" />
+                <span className="ts-sub-node">
+                  <Icon name="check" size="0.5rem" className="ts-sub-check" />
+                </span>
+                <div className="ts-sub-body">
+                  <div className="ts-sub-title">{sub.title}</div>
+                  <p className="ts-exec-text">{sub.content}</p>
+                  <CardsRow cards={sub.cards} />
+                  {step.confirm && i === 0 && !confirmed ? (
+                    <button
+                      type="button"
+                      className="ts-confirm-btn"
+                      onClick={onConfirm}
+                    >
+                      确认下发
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })
+        : null}
+    </div>
+  );
+}
 
-      <div className="rc-body">
-        <div className="rc-head">
-          <span className="rc-title">配置详情 V1.0</span>
-          <span className="rc-tag">待决策</span>
-          <span className="rc-head-actions">
-            <button type="button" className="rc-download">下载</button>
-            <span className="rc-v-divider" />
-            <Icon name="chevron-down" size="0.875rem" className="rc-caret" />
+// ---------- 总结区域(分割线 + 标题 + 文案 + 结果卡片 + 提示) ----------
+function SummaryBlock({ onRefresh }) {
+  const r = TS_SUMMARY.result;
+  return (
+    <div className="ts-summary reveal">
+      <div className="ts-divider" />
+      <div className="ts-summary-title">{TS_SUMMARY.title}</div>
+      <p className="ts-summary-text">{TS_SUMMARY.text}</p>
+      <div className="ts-result-card">
+        <span className="ts-result-icon">
+          <Icon name="circle-check-big" size="1.5rem" />
+        </span>
+        <div className="ts-result-body">
+          <div className="ts-result-head">
+            <span className="ts-result-title">{r.title}</span>
+            <span className="ts-result-tag">{r.tag}</span>
+          </div>
+          <p className="ts-result-desc">
+            {r.descPre}
+            <span className="ts-result-highlight">{r.descHighlight}</span>
+          </p>
+        </div>
+      </div>
+      <p className="ts-hint">
+        {TS_SUMMARY.hintPre}
+        <a className="ts-hint-link">{TS_SUMMARY.hintLink}</a>
+      </p>
+      {onRefresh ? (
+        <div className="ac-footer">
+          <span className="ac-cost">
+            <Icon name="timer" size="0.75rem" />
+            耗时1min50s
           </span>
+          <div className="ac-actions">
+            <button
+              type="button"
+              className="ac-action"
+              title="重新生成"
+              onClick={onRefresh}
+            >
+              <Icon name="refresh-cw" size="1.25rem" />
+            </button>
+          </div>
         </div>
-
-        <p className="rc-desc">
-          2026-06-23 13:56:32｜方案描述描述描述描述描述描述描述描述描述描述描述描述描述…
-        </p>
-
-        {status === null ? (
-          <div className="rc-btns">
-            <button type="button" className="rc-confirm" onClick={() => setStatus("confirmed")}>
-              确认
-            </button>
-            <button type="button" className="rc-ignore" onClick={() => setStatus("ignored")}>
-              忽略
-            </button>
-          </div>
-        ) : (
-          <div className={status === "confirmed" ? "rc-status is-ok" : "rc-status"}>
-            {status === "confirmed" ? "已确认" : "已忽略"}
-          </div>
-        )}
-      </div>
+      ) : null}
     </div>
   );
 }
 
-// AI 回答卡片流程:
-// 思考(逐字打印→自动折叠) → 任务拆解与规划(技能选中匹配 + 子思考 + 四步步骤条:
-// 网络资源确定 → 任务编排(规划清单+确认) → 规划步骤生成(与右侧同步) → 推导动作参数(表格))
-// → 整段折叠 → 最终结果逐字打印 → 结果卡片 → 底部操作条
+// AI 回答卡片流程(网络排障场景):
+// 思考中/已完成思考(可折叠,内含 20 步骤条) → 全部完成后自动折叠 → 分割线 + 总结 + 结果卡片 + 提示
+// 思考步骤:展示"思考中"+ sparkles,逐字打印; 阶段执行完成后变为"已完成"+ 勾
+// 执行步骤:展示标题+内容+卡片; 每个大执行步骤完成后暂停(与右侧联动); 子步骤不暂停
+// 子步骤与主步骤共享同一条垂直主线,子步骤圆圈更小
+// 步骤 16:子步骤"优化方案推荐"含"确认下发"按钮,必须点击后才继续
 function AnswerCard({ onDone, onRestart }) {
   const { launchAiFlow } = useApp();
-  const [stage, setStage] = useState("wait");
-  const [runKey, setRunKey] = useState(0);
-  const [thinkOpen, setThinkOpen] = useState(true);
-  const [planOpen, setPlanOpen] = useState(true);
-  const [planCardOpen, setPlanCardOpen] = useState(true);
-  const [skillDone, setSkillDone] = useState(false);
-  const [stepIndex, setStepIndex] = useState(-1);
-  const [showPlanCard, setShowPlanCard] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
-  const [smallShown, setSmallShown] = useState(0);
-  const [showTable, setShowTable] = useState(false);
-  const [cancelShake, setCancelShake] = useState(false);
-  const [copied, setCopied] = useState(false);
-  const [vote, setVote] = useState(0);
+  const [phase, setPhase] = useState("wait"); // wait | running | done
+  const [stepIdx, setStepIdx] = useState(0);
+  const [subIdx, setSubIdx] = useState(0);
+  const [confirmed16, setConfirmed16] = useState(false);
+  const [sectionOpen, setSectionOpen] = useState(true);
+  const [collapsed, setCollapsed] = useState({});
 
+  const rootRef = useRef(null);
   const cbRef = useRef({ onDone, onRestart });
   cbRef.current = { onDone, onRestart };
 
-  // 问答流程中内容持续增长:随本卡片每次渲染,把所在对话流滚动到底部
-  const rootRef = useRef(null);
+  // 内容增长(打印/阶段推进)时保持对话流滚动到底部
   useEffect(() => {
     const el = rootRef.current && rootRef.current.closest(".ai-thread");
     if (el) el.scrollTop = el.scrollHeight;
   });
 
-  const think = useTypewriter(AI_THINKING_TEXT, {
-    runKey,
-    speed: 1,
-    enabled: stage === "thinking",
-  });
-  const result = useTypewriter(AI_FINAL_RESULT, {
-    runKey,
+  const currentStep = TS_STEPS[stepIdx];
+  const isThink = currentStep && currentStep.kind === "think";
+  const thinkText = isThink ? currentStep.lines.join("\n") : "";
+  const think = useTypewriter(thinkText, {
     speed: 2,
-    enabled: stage === "result",
+    enabled: phase === "running" && isThink,
   });
 
-  // 阶段推进:confirm 阶段等待用户点击确认,其余阶段定时自动流转
+  // wait → running(短暂等待后开始)
   useEffect(() => {
+    if (phase === "wait") {
+      const t = setTimeout(() => setPhase("running"), 400);
+      return () => clearTimeout(t);
+    }
+  }, [phase]);
+
+  // 流程启动时触发右侧画布(与左侧步骤同步)
+  useEffect(() => {
+    if (phase === "running") launchAiFlow();
+  }, [phase]);
+
+  // 流程推进状态机:思考步骤打印完成后推进; 执行步骤暂停后推进;
+  // 含子步骤的执行步骤按 subIdx 顺序推进(不暂停); 步骤 16 等待确认下发
+  useEffect(() => {
+    if (phase !== "running" || !currentStep) return undefined;
     const timers = [];
     const later = (fn, ms) => timers.push(setTimeout(fn, ms));
 
-    if (stage === "wait") {
-      later(() => setStage("thinking"), 400);
-    } else if (stage === "thinking" && think.done) {
-      later(() => {
-        setThinkOpen(false); // 思考完成自动折叠
-        setStage("thinkDone");
-      }, 700);
-    } else if (stage === "thinkDone") {
-      later(() => setStage("skill"), 500);
-    } else if (stage === "skill") {
-      later(() => {
-        setSkillDone(true);
-        setStepIndex(0);
-        setStage("steps1"); // 技能匹配完成,步骤条直接出现
-      }, 900);
-    } else if (stage === "steps1") {
-      later(() => {
-        setStepIndex(1);
-        setStage("orchestrate");
-      }, 1100);
-    } else if (stage === "orchestrate") {
-      later(() => {
-        setShowPlanCard(true);
-        setStage("plancard");
-      }, 900);
-    } else if (stage === "plancard") {
-      later(() => {
-        setShowConfirm(true);
-        setStage("confirm"); // 等清单完整展示后再出现确认选项
-      }, 1500);
-    } else if (stage === "runSync") {
-      // 与右侧 ChangeFlow 共用同一条时间线(FLOW_TIMING):
-      // 右侧卡片 i 完成时刻 = appearDelay + i*cycle + loadingMs,逐个同步展示小步骤
-      const cycle =
-        FLOW_TIMING.loadingMs + FLOW_TIMING.revealMs + FLOW_TIMING.arrowGapMs;
-      const cardDoneAt = (i) =>
-        FLOW_TIMING.appearDelay + i * cycle + FLOW_TIMING.loadingMs;
-      const total = SMALL_STEPS.length;
-      for (let i = 0; i < total; i++) {
-        later(() => setSmallShown(i + 1), cardDoneAt(i));
+    if (isThink) {
+      if (think.done) later(() => next(), 450);
+    } else if (currentStep.subs) {
+      // 含子步骤:步骤 16 在 subIdx=0 且未确认时阻塞
+      if (currentStep.confirm && subIdx === 0 && !confirmed16) {
+        return undefined;
       }
-      const lastDone = cardDoneAt(total - 1);
-      later(() => {
-        setStepIndex(3); // 进入第四步:推导动作参数
-        setShowTable(true);
-      }, lastDone + 600);
-      later(() => setStepIndex(4), lastDone + 600 + total * 150 + 400);
-      later(
-        () => {
-          setPlanOpen(false); // 全部完成,任务拆解与规划整段折叠
-          setStage("result");
-        },
-        lastDone + 600 + total * 150 + 1000
-      );
-    } else if (stage === "result" && result.done) {
-      setStage("done");
-      if (cbRef.current.onDone) cbRef.current.onDone();
+      if (subIdx < currentStep.subs.length - 1) {
+        later(() => setSubIdx((s) => s + 1), 600);
+      } else {
+        later(() => next(), 1000);
+      }
+    } else {
+      // 简单执行步骤:暂停后推进(与右侧联动)
+      later(() => next(), 1100);
     }
-
     return () => timers.forEach((t) => clearTimeout(t));
-  }, [stage, think.done, result.done]);
+  }, [phase, stepIdx, subIdx, confirmed16, isThink, think.done]);
 
-  const handleConfirm = () => {
-    setShowConfirm(false);
-    setStage("runSync");
-    setStepIndex(2);
-    // 右侧画布由「内容生成中」切换为配置变更流程组件(与左侧小步骤同步加载)
-    launchAiFlow();
+  const next = () => {
+    if (stepIdx + 1 >= TS_STEPS.length) {
+      setSectionOpen(false); // 全部完成,整段折叠
+      setPhase("done");
+      if (cbRef.current.onDone) cbRef.current.onDone();
+    } else {
+      setStepIdx((i) => i + 1);
+      setSubIdx(0);
+    }
   };
 
-  const handleCancel = () => {
-    // 未确认时流程停在原地,取消按钮轻微抖动提示
-    setCancelShake(true);
-    setTimeout(() => setCancelShake(false), 500);
-  };
+  const toggleCollapse = (id) =>
+    setCollapsed((c) => ({ ...c, [id]: !c[id] }));
 
   const handleRefresh = () => {
-    setThinkOpen(true);
-    setPlanOpen(true);
-    setPlanCardOpen(true);
-    setSkillDone(false);
-    setStepIndex(-1);
-    setShowPlanCard(false);
-    setShowConfirm(false);
-    setSmallShown(0);
-    setShowTable(false);
-    setCopied(false);
-    setVote(0);
-    setRunKey((k) => k + 1);
-    setStage("wait");
+    setPhase("wait");
+    setStepIdx(0);
+    setSubIdx(0);
+    setConfirmed16(false);
+    setSectionOpen(true);
+    setCollapsed({});
     if (cbRef.current.onRestart) cbRef.current.onRestart();
   };
 
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(AI_FINAL_RESULT);
-    } catch (e) {
-      // 剪贴板不可用时静默降级,仍给出已复制反馈
-    }
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
-
   // 发送后短暂等待:提示正在接收问题
-  if (stage === "wait") {
+  if (phase === "wait") {
     return (
       <div className="answer-card" ref={rootRef}>
         <div className="ac-wait">
@@ -9604,243 +10205,75 @@ function AnswerCard({ onDone, onRestart }) {
     );
   }
 
-  const thinking = stage === "thinking";
-
-  // 步骤条四步(确认前仅展示前两步,确认后第三/四步逐步加载)
-  const stepItems = [
-    {
-      title: "网络资源确定",
-      icon: <span className="ac-step-icon"><Icon name="check" size="0.625rem" className="ac-step-check" /></span>,
-      description: <NetResDesc />,
-    },
-    {
-      title: "任务编排",
-      icon: <span className="ac-step-icon"><Icon name="check" size="0.625rem" className="ac-step-check" /></span>,
-      description: atLeast(stage, "orchestrate") ? (
-        <div className="ac-orchestrate">
-          <div className="ac-orch-line">
-            <Icon name="check" size="0.875rem" className="ac-orch-check" />
-            <TwText text="任务编排已完成，清单与规划已生成" speed={2} />
-          </div>
-          {showPlanCard ? (
-            <div className="plan-card">
-              <div className="plan-card-head">
-                <span className="plan-card-title">
-                  <Icon name="clipboard-list" size="0.875rem" />
-                  <TwText text="总任务规划清单" />
-                </span>
-                <button
-                  type="button"
-                  className="plan-fold"
-                  title={planCardOpen ? "折叠清单" : "展开清单"}
-                  onClick={() => setPlanCardOpen((o) => !o)}
-                >
-                  <Icon
-                    name={planCardOpen ? "chevron-up" : "chevron-down"}
-                    size="0.875rem"
-                  />
-                </button>
-              </div>
-              {planCardOpen ? (
-                <ol className="plan-list">
-                  {AI_TASK_PLAN.map((item, i) => (
-                    <li
-                      key={item}
-                      style={{ animationDelay: `${100 * i}ms` }}
-                    >
-                      <span className="plan-idx">{i + 1}</span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ol>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      ) : null,
-    },
-    // 以下两步确认后才出现,逐步加载
-    {
-      title: "规划步骤生成",
-      icon: <span className="ac-step-icon"><Icon name="check" size="0.625rem" className="ac-step-check" /></span>,
-      description: atLeast(stage, "runSync") ? (
-        <SmallStepsList shown={smallShown} />
-      ) : null,
-    },
-    {
-      title: "推导动作参数",
-      icon: <span className="ac-step-icon"><Icon name="check" size="0.625rem" className="ac-step-check" /></span>,
-      description: showTable ? <ActionTable /> : null,
-    },
-  ];
-  // 步骤条动态增长:确认前仅前两步 → 确认后加入第三步(小步骤与右侧同步加载)
-  // → 第三步全部展示完成后才加入第四步(推导动作参数)
-  const visibleItems = showTable
-    ? stepItems
-    : atLeast(stage, "runSync")
-      ? stepItems.slice(0, 3)
-      : stepItems.slice(0, 2);
+  const completedThinks = getCompletedThinks(stepIdx);
+  const visibleSteps = TS_STEPS.slice(0, stepIdx + 1);
+  const allDone = phase === "done";
 
   return (
     <div className="answer-card" ref={rootRef}>
-      {/* 一、思考过程(可折叠,12px #939393,打印完成后自动折叠) */}
+      {/* 一、思考中/已完成思考(可折叠,内含 20 步骤条;完成后自动折叠) */}
       <div className="ac-section">
         <button
           type="button"
           className="ac-section-head"
-          onClick={() => setThinkOpen((o) => !o)}
-          title={thinkOpen ? "折叠思考过程" : "展开思考过程"}
+          onClick={() => setSectionOpen((o) => !o)}
+          title={sectionOpen ? "折叠执行详情" : "展开执行详情"}
         >
-          <span className={thinking ? "ac-lead-icon is-thinking" : "ac-lead-icon is-thinking-done"}>
-            <Icon name={thinking ? "sparkles" : "check"} size="0.875rem" />
+          <span
+            className={
+              allDone
+                ? "ac-lead-icon is-thinking-done"
+                : "ac-lead-icon is-thinking"
+            }
+          >
+            <Icon name={allDone ? "check" : "sparkles"} size="0.875rem" />
           </span>
           <span className="ac-section-title">
-            {thinking ? "思考中" : "已完成思考"}
+            {allDone ? "已完成思考" : "思考中"}
           </span>
           <span className="ac-head-toggle">
             <Icon
-              name={thinkOpen ? "chevron-up" : "chevron-down"}
+              name={sectionOpen ? "chevron-up" : "chevron-down"}
               size="0.875rem"
             />
           </span>
         </button>
-        {thinkOpen ? (
-          <div className="ac-think-body">
-            <TwBlock shown={think.shown} typing={thinking} />
+        {sectionOpen ? (
+          <div className="ts-steps">
+            {visibleSteps.map((s, i) => {
+              const isCurrent = i === stepIdx && !allDone;
+              if (s.kind === "think") {
+                const isDone = completedThinks.has(s.id) || allDone;
+                const shown = isCurrent ? think.shown : s.lines.join("\n");
+                return (
+                  <ThinkStep
+                    key={s.id}
+                    step={s}
+                    isDone={isDone}
+                    shown={shown}
+                    typing={isCurrent && !think.done}
+                    collapsed={!!collapsed[s.id]}
+                    onToggle={() => toggleCollapse(s.id)}
+                  />
+                );
+              }
+              return (
+                <ExecStep
+                  key={s.id}
+                  step={s}
+                  isCurrent={isCurrent}
+                  subIdx={subIdx}
+                  confirmed={confirmed16 || !isCurrent}
+                  onConfirm={() => setConfirmed16(true)}
+                />
+              );
+            })}
           </div>
         ) : null}
       </div>
 
-      {/* 二、任务拆解与规划(技能选中匹配 + 四步步骤条) */}
-      {atLeast(stage, "skill") ? (
-        <div className="ac-block reveal">
-          {/* 技能选中匹配【意图分解】(可折叠) */}
-          <div className="ac-section">
-            <button
-              type="button"
-              className="ac-section-head"
-              onClick={() => setPlanOpen((o) => !o)}
-              title={planOpen ? "折叠执行详情" : "展开执行详情"}
-            >
-              <span className={atLeast(stage, "result") ? "ac-lead-icon is-thinking-done" : "ac-lead-icon is-thinking"}>
-                <Icon name={atLeast(stage, "result") ? "check" : "sparkles"} size="0.875rem" />
-              </span>
-              <span className="ac-section-title">
-                <TwText text="技能选中匹配【意图分解】" />
-              </span>
-              <span className="ac-head-toggle">
-                <Icon
-                  name={planOpen ? "chevron-up" : "chevron-down"}
-                  size="0.875rem"
-                />
-              </span>
-            </button>
-            {planOpen ? (
-              <div className="ac-plan-body">
-                {/* 四步步骤条:确认前仅前两步,确认后三/四步逐步加载 */}
-                {atLeast(stage, "steps1") ? (
-                  <Steps
-                    className="ac-steps"
-                    direction="vertical"
-                    size="small"
-                    current={stepIndex}
-                    items={visibleItems}
-                  />
-                ) : null}
-
-                {/* 确认提示:位于步骤条最下方,点击「确认」后流程才继续 */}
-                {showConfirm ? (
-                  <div
-                    className={
-                      cancelShake ? "ac-confirm is-shake" : "ac-confirm"
-                    }
-                  >
-                    <div className="ac-confirm-text">
-                      <TwText
-                        text="请确认是否按照总任务规划清单执行？"
-                        speed={1}
-                      />
-                    </div>
-                    <div className="ac-confirm-btns">
-                      <button
-                        type="button"
-                        className="rc-confirm"
-                        onClick={handleConfirm}
-                      >
-                        确认
-                      </button>
-                      <button
-                        type="button"
-                        className="rc-ignore"
-                        onClick={handleCancel}
-                      >
-                        取消
-                      </button>
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      {/* 三、最终生成结果(逐字打印 + 彩色蒙层光带) */}
-      {atLeast(stage, "result") ? (
-        <div className="ac-result">
-          <TwBlock shown={result.shown} typing={stage === "result"} />
-        </div>
-      ) : null}
-
-      {/* 四、结果卡片:结果输出完成后展示(配置详情文档 + 确认/忽略) */}
-      {stage === "done" ? <ResultCard /> : null}
-
-      {/* 五、底部操作条:左耗时(12px #939393) | 右五图标(白色 20px,间距 20px) */}
-      {stage === "done" ? (
-        <div className="ac-footer">
-          <span className="ac-cost">
-            <Icon name="timer" size="0.75rem" />
-            耗时1min50s
-          </span>
-          <div className="ac-actions">
-            <button
-              type="button"
-              className="ac-action"
-              title="重新生成"
-              onClick={handleRefresh}
-            >
-              <Icon name="refresh-cw" size="1.25rem" />
-            </button>
-            <button
-              type="button"
-              className="ac-action"
-              title={copied ? "已复制" : "复制结果"}
-              onClick={handleCopy}
-            >
-              <Icon name={copied ? "check" : "copy"} size="1.25rem" />
-            </button>
-            <button
-              type="button"
-              className={vote === 1 ? "ac-action is-on" : "ac-action"}
-              title="点赞"
-              onClick={() => setVote((v) => (v === 1 ? 0 : 1))}
-            >
-              <Icon name="thumbs-up" size="1.25rem" />
-            </button>
-            <button
-              type="button"
-              className={vote === 2 ? "ac-action is-on" : "ac-action"}
-              title="踩"
-              onClick={() => setVote((v) => (v === 2 ? 0 : 2))}
-            >
-              <Icon name="thumbs-down" size="1.25rem" />
-            </button>
-            <button type="button" className="ac-action" title="更多">
-              <Icon name="ellipsis" size="1.25rem" />
-            </button>
-          </div>
-        </div>
-      ) : null}
+      {/* 二、总结区域(全部步骤完成后展示) */}
+      {allDone ? <SummaryBlock onRefresh={handleRefresh} /> : null}
     </div>
   );
 }

@@ -1343,3 +1343,445 @@
 .dark .ai-chat .ac-action:hover {
   background: rgba(255, 255, 255, 0.08);
 }
+
+/* ==================================================================
+   网络排障步骤流(.ts-*) — 思考中/已完成思考内的 20 步骤条
+   自定义纵向步骤条:entry 行(node + body) + ts-line 显式垂直主线
+   主步骤与子步骤共享同一条主线(子步骤圆圈更小,圆心严格对齐 x=0.5rem)
+   ================================================================== */
+
+/* 步骤条容器 */
+.ts-steps {
+  margin: 0.5rem 0 0 0.375rem;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 单个步骤:堆叠的 entry 行(主 entry + 子 entry) */
+.ts-step {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- entry 行:node + body,水平排列 ---------- */
+.ts-entry {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+/* 垂直主线(显式 DOM 元素,非伪元素):从 node 圆心向下贯穿到 entry 底部,
+   自动连接到下一个 entry 的 node 圆心;最后 entry 的线由 :last-child 隐藏。
+   主线 x = 0.5rem,主 node(1rem,margin-left:0)与子 node(0.625rem,margin-left:0.1875rem)
+   的圆心都在 x=0.5rem → 主线严格对齐 */
+.ts-line {
+  position: absolute;
+  left: 0.5rem; /* 主线 x = node 圆心 */
+  top: 0.5rem; /* 主 node 圆心(1rem node 的中心)开始 */
+  bottom: 0; /* 延伸到 entry 底部,连接到下一 entry */
+  width: 1px;
+  background: rgba(174, 174, 174, 0.4);
+  z-index: 0;
+  pointer-events: none;
+}
+
+/* 已完成 entry 的线:绿色 */
+.ts-entry.is-finish .ts-line {
+  background: var(--success);
+}
+
+/* 最后一个步骤的最后一个 entry:不画线(没有下一节点) */
+.ts-step:last-child .ts-entry:last-child .ts-line {
+  display: none;
+}
+
+/* 有子步骤的主 entry(步骤14/15/16):线从 node 底部(1rem)开始,不穿过/覆盖 node。
+   主 entry 的 node 是实心(is-finish),线从 node 底部开始可避免与 node 视觉融合。
+   子 entry 的线仍从 entry 顶部(top:0)开始,与主 entry 的线在边界处无缝衔接。 */
+.ts-step.is-group > .ts-entry:first-child .ts-line {
+  top: 1rem;
+}
+
+/* ---------- 主节点圆点:1rem(16px),margin-left:0 → 圆心 x=0.5rem ---------- */
+.ts-node {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: 1rem;
+  height: 1rem;
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--success);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.ts-node .ts-node-spark,
+.ts-node .ts-node-check {
+  display: none;
+  color: #ffffff;
+}
+
+/* 思考进行中:显示 sparkles 图标(高优先级覆盖 .answer-card svg) */
+.ts-step.is-think .ts-entry.is-process .ts-node-spark {
+  display: inline-flex;
+}
+
+/* 已完成 entry:实心圆 + 勾 */
+.ts-entry.is-finish .ts-node {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.ts-entry.is-finish .ts-node-check {
+  display: inline-flex;
+}
+
+/* 进行中 entry:呼吸光晕 */
+.ts-entry.is-process .ts-node {
+  animation: ac-dot-breathe 1.2s ease-in-out infinite;
+}
+
+/* ---------- entry 主体 ---------- */
+.ts-body {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 步骤标题行(可折叠的思考步骤为按钮,执行步骤为普通行) */
+.ts-head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  color: var(--on-surface);
+}
+
+.ts-head-title {
+  flex: 1 1 0;
+  min-width: 0;
+  font: var(--font-body-m);
+  font-weight: var(--font-weight-medium);
+  color: var(--on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ts-fold {
+  flex: 0 0 auto;
+  display: inline-flex;
+  color: var(--on-surface-variant);
+}
+
+/* 步骤描述区:底部 padding 创造步骤间呼吸空间(线穿过 padding 连接下一节点) */
+.ts-desc {
+  padding-top: 0.375rem;
+  padding-bottom: 0.875rem;
+}
+
+.ts-step:last-child .ts-desc {
+  padding-bottom: 0.25rem;
+}
+
+/* 思考内容行:12px 灰色 */
+.ts-think-line {
+  margin: 0;
+  font: var(--font-body-s);
+  line-height: var(--line-height-md);
+  color: rgb(174, 174, 174);
+}
+
+.ts-think-line.is-live {
+  position: relative;
+}
+
+/* 执行步骤内容文本:14px 浅白 */
+.ts-exec-text {
+  margin: 0;
+  font: var(--font-body-m);
+  line-height: var(--line-height-lg);
+  color: rgb(201, 201, 201);
+  word-break: break-word;
+}
+
+.ts-exec {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* ---------- 图标卡片 / 数字卡片(高 24px, 间距 8px, 宽随内容) ---------- */
+.ts-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem; /* 8px */
+}
+
+.ts-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.5rem; /* 24px */
+  padding: 0 0.5rem;
+  border-radius: 0.25rem;
+  background: rgba(174, 174, 174, 0.15);
+  font: var(--font-body-s);
+  color: rgb(201, 201, 201);
+  white-space: nowrap;
+}
+
+.ts-card-icon {
+  flex: 0 0 auto;
+  color: var(--primary);
+}
+
+.dark .ai-chat .ts-card-icon {
+  color: var(--color-link);
+}
+
+/* 图标卡片首段文案:白色 */
+.ts-card-part {
+  color: #ffffff;
+}
+
+/* 图标卡片第二段文案:颜色淡 + 与首段间隔 */
+.ts-card-part.is-dim {
+  color: rgba(201, 201, 201, 0.7);
+  margin-left: 0.25rem; /* 4px 间隔 */
+}
+
+/* 炫彩色卡片(仿真测试/复查结果):图标彩虹流转 */
+.ts-card.is-rainbow .ts-card-icon {
+  color: #ad66ff;
+  animation: ts-rainbow 3s linear infinite;
+}
+
+@keyframes ts-rainbow {
+  0% {
+    filter: hue-rotate(0deg);
+  }
+  100% {
+    filter: hue-rotate(360deg);
+  }
+}
+
+/* ---------- 子步骤(步骤 14/15/16 内, 圆形图标更小, 共享同一条主线) ---------- */
+
+/* 子 entry 行:与主 entry 结构一致, node 更小但通过 margin-left 居中到主线 x=0.5rem */
+.ts-entry.is-sub {
+  padding-top: 0.5rem; /* 子步骤上方间距(在 entry 内部,保证线穿过) */
+}
+
+/* 子 entry 的线:从 entry 顶部开始,与上一 entry 的线无缝衔接,
+   node(z-index:1) 覆盖线在 node 处的渲染 */
+.ts-entry.is-sub .ts-line {
+  top: 0;
+}
+
+/* 子节点圆点:0.625rem(10px),比主节点小,margin-left:0.1875rem → 圆心 x=0.5rem */
+.ts-sub-node {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  width: 0.625rem; /* 10px */
+  height: 0.625rem;
+  margin-left: 0.1875rem; /* (1rem - 0.625rem) / 2 = 0.1875rem,圆心对齐 x=0.5rem */
+  border-radius: var(--radius-full);
+  border: 1.5px solid var(--success);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+}
+
+.ts-sub-node .ts-sub-check {
+  display: none;
+  color: #ffffff;
+}
+
+/* 子 entry 进行中:呼吸光晕 */
+.ts-entry.is-sub.is-process .ts-sub-node {
+  animation: ac-dot-breathe 1.2s ease-in-out infinite;
+}
+
+/* 子 entry 已完成:实心圆 + 勾 */
+.ts-entry.is-sub.is-finish .ts-sub-node {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.ts-entry.is-sub.is-finish .ts-sub-check {
+  display: inline-flex;
+}
+
+/* 子 entry 主体 */
+.ts-sub-body {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-bottom: 0.625rem; /* 子步骤间距(在 entry 内部,保证线穿过) */
+}
+
+/* 最后一个步骤的最后一个子 entry:不需要底部间距 */
+.ts-step:last-child .ts-entry:last-child .ts-sub-body {
+  padding-bottom: 0.25rem;
+}
+
+.ts-sub-title {
+  font: var(--font-body-s);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-md);
+  color: #ffffff;
+  margin-bottom: 0.25rem;
+}
+
+.ts-sub-body .ts-exec-text {
+  font-size: var(--font-body-s);
+  line-height: var(--line-height-md);
+}
+
+.ts-sub-body .ts-cards {
+  margin-top: 0.375rem;
+}
+
+/* 确认下发按钮(步骤 16):背景 #0067D1, 白字 */
+.ts-confirm-btn {
+  margin-top: 0.625rem;
+  height: 2rem;
+  padding: 0 1rem;
+  border: none;
+  border-radius: 0.25rem;
+  background: #0067d1;
+  color: #ffffff;
+  font: var(--font-body-m);
+  cursor: pointer;
+  animation: msg-in 0.35s ease-out;
+}
+
+.ts-confirm-btn:hover {
+  background: #2a86e6;
+}
+
+/* ---------- 总结区域(分割线 + 标题 + 文案 + 结果卡片 + 提示) ---------- */
+.ts-summary {
+  margin-top: 0.25rem;
+}
+
+.ts-divider {
+  height: 1px;
+  margin: 0.5rem 0 0.875rem;
+  background: rgba(174, 174, 174, 0.3);
+}
+
+.ts-summary-title {
+  font: var(--font-body-m);
+  font-weight: var(--font-weight-semibold);
+  color: var(--on-surface);
+  margin-bottom: 0.5rem;
+}
+
+.ts-summary-text {
+  margin: 0 0 0.75rem;
+  font: var(--font-body-m);
+  line-height: var(--line-height-lg);
+  color: rgb(201, 201, 201);
+}
+
+/* 结果卡片:左侧图标 + 右侧标题/标签/描述 */
+.ts-result-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(
+    135deg,
+    rgba(102, 159, 255, 0.18),
+    rgba(123, 103, 255, 0.18)
+  );
+}
+
+.ts-result-icon {
+  flex: 0 0 auto;
+  color: var(--success);
+}
+
+.ts-result-body {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.ts-result-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.ts-result-title {
+  font: var(--font-body-m);
+  font-weight: var(--font-weight-medium);
+  color: var(--on-surface);
+}
+
+.ts-result-tag {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  height: 1.25rem;
+  padding: 0 0.5rem;
+  border-radius: 0.25rem;
+  background: rgba(9, 170, 113, 0.18);
+  color: var(--success);
+  font-size: 0.75rem;
+}
+
+.ts-result-desc {
+  margin: 0;
+  font: var(--font-body-m);
+  line-height: var(--line-height-lg);
+  color: rgb(201, 201, 201);
+  word-break: break-word;
+}
+
+/* 高亮指标文案:线性渐变色(12% #FF9466, 52% #AD66FF, 100% #668FFF) */
+.ts-result-highlight {
+  background: linear-gradient(
+    90deg,
+    #ff9466 12%,
+    #ad66ff 52%,
+    #668fff 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font-weight: var(--font-weight-medium);
+}
+
+/* 提示文案:"如需分析可" 比纯白稍暗, "生成诊断报告" 浅蓝色 */
+.ts-hint {
+  margin: 0.625rem 0 0;
+  font: var(--font-body-s);
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.ts-hint-link {
+  color: #6bb5ff;
+  cursor: pointer;
+}
+
+.ts-hint-link:hover {
+  color: #8ac8ff;
+}
