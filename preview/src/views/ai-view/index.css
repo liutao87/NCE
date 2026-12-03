@@ -372,6 +372,11 @@
   color: var(--on-surface);
 }
 
+/* 静态标题(不可点击,无 cursor/折叠):思考中/已完成思考 顶部独立标题 */
+.ac-section-head.is-static {
+  cursor: default;
+}
+
 .ac-lead-icon {
   flex: 0 0 auto;
   display: inline-flex;
@@ -1495,24 +1500,24 @@
   padding-bottom: 0.25rem;
 }
 
-/* 思考内容行:12px 灰色 */
+/* 思考内容行:12px #c9c9c9 */
 .ts-think-line {
   margin: 0;
   font: var(--font-body-s);
   line-height: var(--line-height-md);
-  color: rgb(174, 174, 174);
+  color: #c9c9c9;
 }
 
 .ts-think-line.is-live {
   position: relative;
 }
 
-/* 执行步骤内容文本:14px 浅白 */
+/* 执行步骤内容文本:14px 白色 */
 .ts-exec-text {
   margin: 0;
   font: var(--font-body-m);
   line-height: var(--line-height-lg);
-  color: rgb(201, 201, 201);
+  color: #ffffff;
   word-break: break-word;
 }
 
@@ -1538,7 +1543,7 @@
   border-radius: 0.25rem;
   background: rgba(174, 174, 174, 0.15);
   font: var(--font-body-s);
-  color: rgb(201, 201, 201);
+  color: #ffffff;
   white-space: nowrap;
 }
 
@@ -1556,9 +1561,9 @@
   color: #ffffff;
 }
 
-/* 图标卡片第二段文案:颜色淡 + 与首段间隔 */
+/* 图标卡片第二段文案:颜色 #c9c9c9 + 与首段间隔 */
 .ts-card-part.is-dim {
-  color: rgba(201, 201, 201, 0.7);
+  color: #c9c9c9;
   margin-left: 0.25rem; /* 4px 间隔 */
 }
 
@@ -1575,6 +1580,55 @@
   100% {
     filter: hue-rotate(360deg);
   }
+}
+
+/* ---------- 任务规划与执行标题 + 已完成标签 ---------- */
+/* 第二层容器:任务规划与执行(可折叠区域,位于思考中标题下方) */
+.ts-plan-section {
+  margin-top: 0.25rem;
+}
+
+/* 可折叠头部按钮:任务规划与执行 + 已完成标签 + 折叠图标
+   折叠图标用 margin-left:auto 推到最右侧,标题和标签紧贴左侧 */
+.ts-plan-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.25rem 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+/* 折叠图标推到最右侧 */
+.ts-plan-head .ac-head-toggle {
+  margin-left: auto;
+}
+
+/* "任务规划与执行":14px 加粗,白色 */
+.ts-plan-title {
+  flex: 0 0 auto;
+  font: var(--font-body-m); /* 14px */
+  font-weight: var(--font-weight-bold);
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+/* "已完成"标签:成功色(绿色) */
+.ts-done-tag {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  height: 1.25rem;
+  padding: 0 0.5rem;
+  border-radius: 0.25rem;
+  background: rgba(9, 170, 113, 0.18);
+  color: var(--success);
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
 }
 
 /* ---------- 子步骤(步骤 14/15/16 内, 圆形图标更小, 共享同一条主线) ---------- */
@@ -1640,7 +1694,7 @@
 }
 
 .ts-sub-title {
-  font: var(--font-body-s);
+  font: var(--font-body-m);
   font-weight: var(--font-weight-medium);
   line-height: var(--line-height-md);
   color: #ffffff;
@@ -1648,8 +1702,8 @@
 }
 
 .ts-sub-body .ts-exec-text {
-  font-size: var(--font-body-s);
-  line-height: var(--line-height-md);
+  font-size: var(--font-body-m);
+  line-height: var(--line-height-lg);
 }
 
 .ts-sub-body .ts-cards {

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Checkbox } from "antd";
+import { Checkbox, Pagination } from "antd";
 import { Icon } from "../../../assets/shared/icon.jsx";
 import "./index.css";
 
@@ -77,6 +77,104 @@ const USER_DETAIL_ROWS = [
 
 const PATH_NODES = ["终端", "AP05", "AC-01", "汇聚SW-02", "核心SW-01", "出口FW-01"];
 
+// 用户接入情况统计表头(除第一个外,其余前面有竖线分隔)
+const ACCESS_COLUMNS = [
+  { key: "mac", label: "Mac地址" },
+  { key: "ip", label: "IP地址" },
+  { key: "user", label: "用户名称" },
+  { key: "time", label: "接入时间" },
+  { key: "duration", label: "接入时长" },
+  { key: "score", label: "用户体验评分" },
+];
+
+// 用户接入情况统计数据(4 条)
+const ACCESS_ROWS = [
+  {
+    mac: "90:0a:f9:ba:6d:67",
+    ip: "192.168.1.1",
+    user: "b00915236",
+    time: "2026-04-12 11:12:40",
+    duration: "55分",
+    score: "65分",
+  },
+  {
+    mac: "a4:b1:97:c3:e2:01",
+    ip: "192.168.1.24",
+    user: "b00915388",
+    time: "2026-04-12 10:45:12",
+    duration: "82分",
+    score: "78分",
+  },
+  {
+    mac: "dc:a6:32:8f:14:9b",
+    ip: "192.168.1.57",
+    user: "b00916042",
+    time: "2026-04-12 09:30:05",
+    duration: "173分",
+    score: "92分",
+  },
+  {
+    mac: "3c:52:82:a1:d6:0e",
+    ip: "192.168.1.89",
+    user: "b00916715",
+    time: "2026-04-12 08:15:33",
+    duration: "238分",
+    score: "48分",
+  },
+];
+
+// 用户接入情况统计面板:左侧图标 + 标题,右侧分享图标,下方表格 + 分页
+function AccessStatsPanel() {
+  const [page, setPage] = useState(1);
+  return (
+    <div className="cf-panel cf-access-panel">
+      <div className="cf-access-head">
+        <Icon name="users" size="0.875rem" className="cf-access-icon" />
+        <span className="cf-access-title">用户接入情况统计</span>
+        <button type="button" className="cf-access-share" title="分享">
+          <Icon name="share-2" size="0.75rem" />
+        </button>
+      </div>
+      <div className="cf-access-table">
+        <div className="cf-access-thead">
+          {ACCESS_COLUMNS.map((col, i) => (
+            <span
+              key={col.key}
+              className={i === 0 ? "cf-access-th" : "cf-access-th is-divider"}
+            >
+              {col.label}
+            </span>
+          ))}
+        </div>
+        {ACCESS_ROWS.map((row, ri) => (
+          <div key={ri} className="cf-access-row">
+            {ACCESS_COLUMNS.map((col, i) => (
+              <span
+                key={col.key}
+                className={
+                  i === 0 ? "cf-access-td" : "cf-access-td is-divider"
+                }
+              >
+                {row[col.key]}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="cf-access-footer">
+        <Pagination
+          size="small"
+          current={page}
+          total={ACCESS_ROWS.length}
+          pageSize={4}
+          onChange={(p) => setPage(p)}
+          showTotal={(total) => `总记录数：${total}`}
+        />
+      </div>
+    </div>
+  );
+}
+
 export default function ChangeFlow(props) {
   // 视图缩放
   const ZOOM_MIN = 0.5;
@@ -118,9 +216,7 @@ export default function ChangeFlow(props) {
             <Panel title="数字地图">
               <Canvas />
             </Panel>
-            <Panel title="User Access Statistics">
-              <Canvas />
-            </Panel>
+            <AccessStatsPanel />
           </div>
         </section>
 

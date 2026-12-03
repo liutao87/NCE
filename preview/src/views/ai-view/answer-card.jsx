@@ -165,7 +165,7 @@ function ExecStep({ step, isCurrent, subIdx, confirmed, onConfirm }) {
 }
 
 // ---------- 总结区域(分割线 + 标题 + 文案 + 结果卡片 + 提示) ----------
-function SummaryBlock({ onRefresh }) {
+function SummaryBlock() {
   const r = TS_SUMMARY.result;
   return (
     <div className="ts-summary reveal">
@@ -191,24 +191,6 @@ function SummaryBlock({ onRefresh }) {
         {TS_SUMMARY.hintPre}
         <a className="ts-hint-link">{TS_SUMMARY.hintLink}</a>
       </p>
-      {onRefresh ? (
-        <div className="ac-footer">
-          <span className="ac-cost">
-            <Icon name="timer" size="0.75rem" />
-            耗时1min50s
-          </span>
-          <div className="ac-actions">
-            <button
-              type="button"
-              className="ac-action"
-              title="重新生成"
-              onClick={onRefresh}
-            >
-              <Icon name="refresh-cw" size="1.25rem" />
-            </button>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }
@@ -299,16 +281,6 @@ export default function AnswerCard({ onDone, onRestart }) {
   const toggleCollapse = (id) =>
     setCollapsed((c) => ({ ...c, [id]: !c[id] }));
 
-  const handleRefresh = () => {
-    setPhase("wait");
-    setStepIdx(0);
-    setSubIdx(0);
-    setConfirmed16(false);
-    setSectionOpen(true);
-    setCollapsed({});
-    if (cbRef.current.onRestart) cbRef.current.onRestart();
-  };
-
   // 发送后短暂等待:提示正在接收问题
   if (phase === "wait") {
     return (
@@ -329,14 +301,9 @@ export default function AnswerCard({ onDone, onRestart }) {
 
   return (
     <div className="answer-card" ref={rootRef}>
-      {/* 一、思考中/已完成思考(可折叠,内含 20 步骤条;完成后自动折叠) */}
+      {/* 一、思考中 / 已完成思考(顶部独立标题) */}
       <div className="ac-section">
-        <button
-          type="button"
-          className="ac-section-head"
-          onClick={() => setSectionOpen((o) => !o)}
-          title={sectionOpen ? "折叠执行详情" : "展开执行详情"}
-        >
+        <div className="ac-section-head is-static">
           <span
             className={
               allDone
@@ -349,49 +316,62 @@ export default function AnswerCard({ onDone, onRestart }) {
           <span className="ac-section-title">
             {allDone ? "已完成思考" : "思考中"}
           </span>
-          <span className="ac-head-toggle">
-            <Icon
-              name={sectionOpen ? "chevron-up" : "chevron-down"}
-              size="0.875rem"
-            />
-          </span>
-        </button>
-        {sectionOpen ? (
-          <div className="ts-steps">
-            {visibleSteps.map((s, i) => {
-              const isCurrent = i === stepIdx && !allDone;
-              if (s.kind === "think") {
-                const isDone = completedThinks.has(s.id) || allDone;
-                const shown = isCurrent ? think.shown : s.lines.join("\n");
+        </div>
+
+        {/* 二、任务规划与执行(可折叠,内含 20 步骤条;完成后自动折叠) */}
+        <div className="ts-plan-section">
+          <button
+            type="button"
+            className="ts-plan-head"
+            onClick={() => setSectionOpen((o) => !o)}
+            title={sectionOpen ? "折叠执行详情" : "展开执行详情"}
+          >
+            <span className="ts-plan-title">任务规划与执行</span>
+            {allDone ? <span className="ts-done-tag">已完成</span> : null}
+            <span className="ac-head-toggle">
+              <Icon
+                name={sectionOpen ? "chevron-up" : "chevron-down"}
+                size="0.875rem"
+              />
+            </span>
+          </button>
+          {sectionOpen ? (
+            <div className="ts-steps">
+              {visibleSteps.map((s, i) => {
+                const isCurrent = i === stepIdx && !allDone;
+                if (s.kind === "think") {
+                  const isDone = completedThinks.has(s.id) || allDone;
+                  const shown = isCurrent ? think.shown : s.lines.join("\n");
+                  return (
+                    <ThinkStep
+                      key={s.id}
+                      step={s}
+                      isDone={isDone}
+                      shown={shown}
+                      typing={isCurrent && !think.done}
+                      collapsed={!!collapsed[s.id]}
+                      onToggle={() => toggleCollapse(s.id)}
+                    />
+                  );
+                }
                 return (
-                  <ThinkStep
+                  <ExecStep
                     key={s.id}
                     step={s}
-                    isDone={isDone}
-                    shown={shown}
-                    typing={isCurrent && !think.done}
-                    collapsed={!!collapsed[s.id]}
-                    onToggle={() => toggleCollapse(s.id)}
+                    isCurrent={isCurrent}
+                    subIdx={subIdx}
+                    confirmed={confirmed16 || !isCurrent}
+                    onConfirm={() => setConfirmed16(true)}
                   />
                 );
-              }
-              return (
-                <ExecStep
-                  key={s.id}
-                  step={s}
-                  isCurrent={isCurrent}
-                  subIdx={subIdx}
-                  confirmed={confirmed16 || !isCurrent}
-                  onConfirm={() => setConfirmed16(true)}
-                />
-              );
-            })}
-          </div>
-        ) : null}
+              })}
+            </div>
+          ) : null}
+        </div>
       </div>
 
-      {/* 二、总结区域(全部步骤完成后展示) */}
-      {allDone ? <SummaryBlock onRefresh={handleRefresh} /> : null}
+      {/* 三、总结区域(全部步骤完成后展示) */}
+      {allDone ? <SummaryBlock /> : null}
     </div>
   );
 }
