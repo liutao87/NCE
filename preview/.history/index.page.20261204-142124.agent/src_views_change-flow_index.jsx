@@ -1,0 +1,626 @@
+import { useState, useRef, useLayoutEffect } from "react";
+import { Checkbox, Pagination } from "antd";
+import { Icon } from "../../../assets/shared/icon.jsx";
+import "./index.css";
+
+// Layer 4: 配置变更流程 — .cf-flow 画布(上下布局,13 个工具执行结果模块)
+// 模块 = 首行(执行 XX 工具 + 仅看结论复选框,两端对齐) + 结果卡片纵向堆叠;
+// 卡片统一深色底 rgba(42,42,42,0.75),圆角 0.5rem
+
+// 模块首行:左「执行 XX 工具」(plain=true 时直接显示原文)/ 右「仅看结论」复选框
+function ModuleHead({ tool, plain = false }) {
+  return (
+    <div className="cf-module-head">
+      <span className="cf-module-tool">
+        {plain ? tool : `执行 ${tool} 工具`}
+      </span>
+      <Checkbox className="cf-module-check">仅看结论</Checkbox>
+    </div>
+  );
+}
+
+// 通用结果卡片:标题行(图标 + 标题 + 可选右侧附加内容) + 内容
+// half = 与栅格卡同宽;boxed = 内容区带边框;map = 内容区为点状矩阵地图 + 拓扑流程图
+function Panel({
+  title,
+  icon,
+  half = false,
+  boxed = false,
+  map = false,
+  titleExtra,
+  children,
+}) {
+  return (
+    <div className={`cf-panel ${half ? "cf-panel--half" : ""}`}>
+      <div className="cf-panel-title">
+        <Icon name={icon} size="0.875rem" />
+        <span className="cf-panel-title-text">{title}</span>
+        {titleExtra}
+        <Icon
+          name="external-link"
+          size="0.875rem"
+          color="#939393"
+          className="cf-panel-title-link"
+        />
+      </div>
+      <div
+        className={`cf-panel-body ${boxed ? "cf-panel-body--boxed" : ""} ${
+          map ? "cf-panel-body--map" : ""
+        }`}
+      >
+        {map ? <FlowMap /> : children}
+      </div>
+    </div>
+  );
+}
+
+// 占位内容区(趋势图等待呈现)
+function Canvas() {
+  return <div className="cf-panel-canvas" />;
+}
+
+// ----- 数字地图卡:自左向右连线拓扑流程图 -----
+// 7 列:专线 → 防火墙 → 核心 → 汇聚 → 接入交换机 → AP → 终端(每列一个图标)
+// top = 节点块中心垂直位置(%);防火墙/核心同线(50%),汇聚1/2 对称分居核心上下(40%/60%):
+// 15%:交换机1/AP-1/智能办公电脑 | 27%:AP#2(交换机1 下联空档行) | 40%:汇聚1/交换机2/AP#3
+// 50%:防火墙/核心交换机/Internet | 60%:汇聚2/交换机3/AP#4 | 80%:交换机4/AP#5
+const FLOW_COLUMNS = [
+  {
+    icon: "globe",
+    nodes: [
+      { label: "移动专线", top: 25 },
+      { label: "Internet", top: 50 },
+      { label: "联通专线", top: 75 },
+    ],
+  },
+  { icon: "shield-check", nodes: [{ label: "防火墙", top: 50 }] },
+  { icon: "server", nodes: [{ label: "核心交换机", top: 50 }] },
+  {
+    icon: "network",
+    nodes: [
+      { label: "汇聚交换机1", top: 40 },
+      { label: "汇聚交换机2", top: 60 },
+    ],
+  },
+  {
+    icon: "network",
+    nodes: [
+      { label: "交换机1", top: 15 },
+      { label: "交换机2", top: 40 },
+      { label: "交换机3", top: 60 },
+      { label: "交换机4", top: 80 },
+    ],
+  },
+  {
+    icon: "wifi",
+    nodes: [
+      { label: "AP-1", top: 15 },
+      { label: "AP", top: 27 },
+      { label: "AP", top: 40 },
+      { label: "AP", top: 60 },
+      { label: "AP", top: 80 },
+    ],
+  },
+  { icon: "monitor", nodes: [{ label: "智能办公电脑", top: 15 }] },
+];
+
+// 连线:[列1, 节点1, 列2, 节点2, straight?, color?] — straight=true 画直线;默认阶梯折线(圆角);
+// 未指定 color 时用 .cf-flowmap-line 的默认色(#36C18D)
+const FLOW_LINKS = [
+  [0, 0, 1, 0, false, "#E54545"], // 移动专线 → 防火墙(红色标注)
+  [0, 1, 1, 0], [0, 2, 1, 0], // Internet/联通专线 → 防火墙
+  [1, 0, 2, 0], // 防火墙 → 核心交换机
+  [2, 0, 3, 0], [2, 0, 3, 1], // 核心交换机 → 汇聚1/2
+  [3, 0, 4, 1, true], // 汇聚1 → 交换机2(直线,同行)
+  [3, 1, 4, 0, false, "#E54545"], // 汇聚2 → 交换机1(红色标注)
+  [3, 1, 4, 2, true], // 汇聚2 → 交换机3(直线,同行)
+  [3, 1, 4, 3], // 汇聚2 → 交换机4
+  [4, 0, 5, 0], // 交换机1 → AP-1(同行水平)
+  [4, 0, 5, 1], // 交换机1 → 第二个AP(下联,经空档行)
+  [4, 1, 5, 2], // 交换机2 → 第三个AP(同行水平)
+  [4, 2, 5, 3], // 交换机3 → 第四个AP(同行水平)
+  [4, 3, 5, 4], // 交换机4 → 第五个AP(同行水平)
+  [5, 0, 6, 0], // AP-1 → 智能办公电脑(同行水平)
+];
+
+// 阶梯折线路径(圆角弯折):水平出 → 中点处垂直转 → 水平入;同高时退化为直线
+// 圆角仅在拐弯处;线与线相交(垂直穿过)处为直角穿越,无拐弯
+function stepPath(x1, y1, x2, y2) {
+  const dy = Math.abs(y2 - y1);
+  if (dy < 1) return `M ${x1} ${y1} L ${x2} ${y2}`;
+  const midX = (x1 + x2) / 2;
+  const r = Math.min(8, Math.abs(x2 - x1) / 2, dy / 2); // 圆角半径,短边自动收缩
+  const sy = y2 > y1 ? 1 : -1;
+  return [
+    `M ${x1} ${y1}`,
+    `L ${midX - r} ${y1}`,
+    `Q ${midX} ${y1} ${midX} ${y1 + sy * r}`,
+    `L ${midX} ${y2 - sy * r}`,
+    `Q ${midX} ${y2} ${midX + r} ${y2}`,
+    `L ${x2} ${y2}`,
+  ].join(" ");
+}
+
+// 拓扑图:HTML 节点(图标 + 文本,无边框) + SVG 连线层(图标中心互连,随容器尺寸重测)
+function FlowMap() {
+  const wrapRef = useRef(null);
+  const iconRefs = useRef({});
+  const [links, setLinks] = useState([]);
+
+  const measure = () => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const base = wrap.getBoundingClientRect();
+    const center = (key) => {
+      const el = iconRefs.current[key];
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return {
+        x: r.left + r.width / 2 - base.left,
+        y: r.top + r.height / 2 - base.top,
+      };
+    };
+    const lines = [];
+    FLOW_LINKS.forEach(([c1, n1, c2, n2, straight, color]) => {
+      const a = center(`i-${c1}-${n1}`);
+      const b = center(`i-${c2}-${n2}`);
+      if (a && b) lines.push({ a, b, straight: !!straight, color });
+    });
+    // 覆写色连线(如 #E54545)排到末尾:SVG 按文档序绘制,后画者在上层 → 叠于默认色线之上
+    lines.sort((a, b) => Number(!!a.color) - Number(!!b.color));
+    setLinks(lines);
+  };
+
+  useLayoutEffect(() => {
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(measure);
+    if (wrapRef.current) ro.observe(wrapRef.current);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <div ref={wrapRef} className="cf-flowmap">
+      {/* 连线层:直线 / 阶梯折线(默认 #36C18D,指定线用内联样式覆写颜色) */}
+      <svg className="cf-flowmap-svg">
+        {links.map((l, i) => (
+          <path
+            key={i}
+            d={
+              l.straight
+                ? `M ${l.a.x} ${l.a.y} L ${l.b.x} ${l.b.y}`
+                : stepPath(l.a.x, l.a.y, l.b.x, l.b.y)
+            }
+            className="cf-flowmap-line"
+            style={l.color ? { stroke: l.color } : undefined}
+          />
+        ))}
+      </svg>
+      {/* 节点层:7 列,节点按 top% 绝对定位,图标在上、文本在下,无边框 */}
+      <div className="cf-flowmap-cols">
+        {FLOW_COLUMNS.map((col, ci) => (
+          <div className="cf-flowmap-col" key={ci}>
+            {col.nodes.map((n, ni) => (
+              <div
+                className="cf-flowmap-node"
+                key={ni}
+                style={{ top: `${n.top}%` }}
+              >
+                <span
+                  ref={(el) => {
+                    iconRefs.current[`i-${ci}-${ni}`] = el;
+                  }}
+                  className="cf-flowmap-node-icon"
+                >
+                  <Icon name={col.icon} size="1.25rem" color="#5CA2E9" />
+                </span>
+                <span className="cf-flowmap-node-text">{n.label}</span>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// 用户详情字段(3 行 2 列表单)
+const USER_FIELDS = [
+  { label: "用户MAC", value: "A1:B2:C3:D4:E5:F6" },
+  { label: "用户ID", value: "172.16.50.12" },
+  { label: "接入设备名", value: "AP-1" },
+  { label: "接入设备IP", value: "92.168.10.55" },
+  { label: "接入设备MAC", value: "11-22-33-444-55-66" },
+];
+
+// 查询路径信息:五段路径连线数据(标签在连线上方,端点 = 图标 + 文本)
+const PATH_STEPS = [
+  {
+    label: "终端到AP-1-路径1",
+    from: { icon: "monitor", text: "终端" },
+    to: { icon: "wifi", text: "AP-1" },
+  },
+  {
+    label: "AP到POE交换机-路径2",
+    from: { icon: "wifi", text: "AP-1" },
+    to: { icon: "plug", text: "POE交换机" },
+  },
+  {
+    label: "POE交换机到汇聚交换机-路径3",
+    from: { icon: "plug", text: "POE交换机" },
+    to: { icon: "network", text: "汇聚交换机" },
+  },
+  {
+    label: "汇聚交换机到核心交换机-路径4",
+    from: { icon: "network", text: "汇聚交换机" },
+    to: { icon: "server", text: "核心交换机" },
+  },
+  {
+    label: "核心交换机到AR-路径5",
+    from: { icon: "server", text: "核心交换机" },
+    to: { icon: "router", text: "AR" },
+  },
+];
+
+// 路径信息:五段路径 — 端点(上方图标 + 下方文本),连线连接两图标(垂直居中于图标),
+// 标签悬于连线中段正上方居中,纵向排列
+function PathSteps() {
+  const renderEndpoint = (end) => (
+    <div className="cf-path-endpoint-wrap">
+      <span className="cf-path-endpoint-icon">
+        <Icon name={end.icon} size="1.5rem" color="#5CA2E9" />
+      </span>
+      <span className="cf-path-endpoint">{end.text}</span>
+    </div>
+  );
+  return (
+    <div className="cf-path-steps">
+      {PATH_STEPS.map((s, i) => (
+        <div className="cf-path-step" key={i}>
+          <div className="cf-path-step-line">
+            {renderEndpoint(s.from)}
+            <span className="cf-path-connector">
+              <span className="cf-path-step-label">{s.label}</span>
+            </span>
+            {renderEndpoint(s.to)}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// 用户接入情况统计表头(除第一个外,其余前面有竖线分隔)
+const ACCESS_COLUMNS = [
+  { key: "mac", label: "Mac地址" },
+  { key: "ip", label: "IP地址" },
+  { key: "user", label: "用户名称" },
+  { key: "time", label: "接入时间" },
+  { key: "duration", label: "接入时长" },
+  { key: "score", label: "用户体验评分" },
+];
+
+// 用户接入情况统计数据(4 条)
+const ACCESS_ROWS = [
+  {
+    mac: "90:0a:f9:ba:6d:67",
+    ip: "192.168.1.1",
+    user: "b00915236",
+    time: "2026-04-12 11:12:40",
+    duration: "55分",
+    score: "65分",
+  },
+  {
+    mac: "a4:b1:97:c3:e2:01",
+    ip: "192.168.1.24",
+    user: "b00915388",
+    time: "2026-04-12 10:45:12",
+    duration: "82分",
+    score: "78分",
+  },
+  {
+    mac: "dc:a6:32:8f:14:9b",
+    ip: "192.168.1.57",
+    user: "b00916042",
+    time: "2026-04-12 09:30:05",
+    duration: "173分",
+    score: "92分",
+  },
+  {
+    mac: "3c:52:82:a1:d6:0e",
+    ip: "192.168.1.89",
+    user: "b00916715",
+    time: "2026-04-12 08:15:33",
+    duration: "238分",
+    score: "48分",
+  },
+];
+
+// 用户接入情况统计面板:左侧图标 + 标题,右侧分享图标,下方表格 + 分页
+function AccessStatsPanel() {
+  const [page, setPage] = useState(1);
+  return (
+    <div className="cf-panel cf-access-panel">
+      <div className="cf-access-head">
+        <Icon name="users" size="0.875rem" className="cf-access-icon" />
+        <span className="cf-access-title">用户接入情况统计</span>
+        <button type="button" className="cf-access-share" title="分享">
+          <Icon name="share-2" size="0.75rem" />
+        </button>
+      </div>
+      <div className="cf-access-table">
+        <div className="cf-access-thead">
+          {ACCESS_COLUMNS.map((col, i) => (
+            <span
+              key={col.key}
+              className={i === 0 ? "cf-access-th" : "cf-access-th is-divider"}
+            >
+              {col.label}
+            </span>
+          ))}
+        </div>
+        {ACCESS_ROWS.map((row, ri) => (
+          <div key={ri} className="cf-access-row">
+            {ACCESS_COLUMNS.map((col, i) => (
+              <span
+                key={col.key}
+                className={
+                  i === 0 ? "cf-access-td" : "cf-access-td is-divider"
+                }
+              >
+                {row[col.key]}
+              </span>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="cf-access-footer">
+        <Pagination
+          size="small"
+          current={page}
+          total={ACCESS_ROWS.length}
+          pageSize={4}
+          onChange={(p) => setPage(p)}
+          showTotal={(total) => `总记录数：${total}`}
+        />
+      </div>
+    </div>
+  );
+}
+
+export default function ChangeFlow(props) {
+  // 视图缩放
+  const ZOOM_MIN = 0.5;
+  const ZOOM_MAX = 1.5;
+  const ZOOM_STEP = 0.1;
+  const [zoom, setZoom] = useState(1);
+  const zoomIn = () =>
+    setZoom((z) => Math.min(ZOOM_MAX, Math.round((z + ZOOM_STEP) * 10) / 10));
+  const zoomOut = () =>
+    setZoom((z) => Math.max(ZOOM_MIN, Math.round((z - ZOOM_STEP) * 10) / 10));
+
+  return (
+    <div className={`cf ${props.theme === "light" ? "cf--light" : ""}`}>
+      <header className="cf-topbar cf-anim" style={{ animationDelay: "0.1s" }}>
+        <button type="button" className="gen-canvas-btn">
+          <Icon name="layout-dashboard" size="1rem" />
+          <span>全景画布</span>
+        </button>
+        <button
+          type="button"
+          className="gen-expand-btn"
+          title="放大/缩小"
+          aria-label="放大/缩小"
+        >
+          <Icon name="maximize-2" size="1rem" />
+        </button>
+      </header>
+
+      <main className="cf-flow" style={{ transform: `scale(${zoom})` }}>
+        {/* ===== 模块一:用户详情 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.25s" }}>
+          <ModuleHead tool="查询用户基本信息" />
+          <div className="cf-module-body">
+            <Panel title="用户详情" icon="user" half boxed>
+              {/* 头部:圆圈头像 + 右侧名称与接入时间 */}
+              <div className="cf-user-header">
+                <span className="cf-user-avatar">
+                  <Icon name="user" size="1.5rem" color="#FFFFFF" />
+                </span>
+                <div className="cf-user-info">
+                  <div className="cf-user-name">智能VR终端</div>
+                  <div className="cf-user-time">
+                    <span className="cf-user-time-label">接入时间</span>
+                    <span className="cf-user-time-value">
+                      2026-05-06 16:00:00-17:00:00
+                    </span>
+                  </div>
+                </div>
+              </div>
+              {/* 详情表单:3 行 2 列,列间距 3rem */}
+              <div className="cf-user-form">
+                {USER_FIELDS.map((f) => (
+                  <div className="cf-user-field" key={f.label}>
+                    <span className="cf-user-field-label">{f.label}</span>
+                    <span className="cf-user-field-value">{f.value}</span>
+                  </div>
+                ))}
+              </div>
+            </Panel>
+            <Panel
+              title="数字地图"
+              icon="map-pin"
+              map
+              titleExtra={
+                <span className="cf-panel-title-extra">
+                  A制造工厂/采集中心
+                  <Icon name="chevron-down" size="0.875rem" color="#939393" />
+                </span>
+              }
+            />
+            <Panel title="User Access Statistics" icon="activity">
+              <Canvas />
+            </Panel>
+          </div>
+        </section>
+
+        {/* ===== 模块二:查询路径信息 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.4s" }}>
+          <ModuleHead tool="查询路径信息" />
+          <div className="cf-module-body">
+            <Panel title="路径信息" icon="workflow" half>
+              <PathSteps />
+            </Panel>
+            <Panel title="数字地图" icon="map-pin" map />
+          </div>
+        </section>
+
+        {/* ===== 模块三:应用质量定界 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.55s" }}>
+          <ModuleHead tool="应用质量定界" />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+            <div className="cf-panel-row">
+              <Panel title="平均丢包率趋势" icon="trending-down">
+                <Canvas />
+              </Panel>
+              <Panel title="平均时延趋势" icon="timer">
+                <Canvas />
+              </Panel>
+            </div>
+          </div>
+        </section>
+
+        {/* ===== 模块四:AP故障查询 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.7s" }}>
+          <ModuleHead tool="AP故障查询" />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+          </div>
+        </section>
+
+        {/* ===== 模块五:无线异常流量分析 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.85s" }}>
+          <ModuleHead tool="无线异常流量分析" />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+          </div>
+        </section>
+
+        {/* ===== 模块六:有线类问题排障 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1s" }}>
+          <ModuleHead tool="有线类问题排障" />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+            <div className="cf-panel-grid">
+              <Panel title="端口状态" icon="plug">
+                <Canvas />
+              </Panel>
+              <Panel title="链路利用率" icon="link">
+                <Canvas />
+              </Panel>
+              <Panel title="错包统计" icon="triangle-alert">
+                <Canvas />
+              </Panel>
+              <Panel title="光模块状态" icon="zap">
+                <Canvas />
+              </Panel>
+            </div>
+          </div>
+        </section>
+
+        {/* ===== 模块七:广域类问题排障 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1.15s" }}>
+          <ModuleHead tool="广域类问题排障" />
+          <div className="cf-module-body">
+            <Panel title="广域带宽利用率" icon="globe">
+              <Canvas />
+            </Panel>
+          </div>
+        </section>
+
+        {/* ===== 模块八:广域类异常流分析 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1.3s" }}>
+          <ModuleHead tool="广域类异常流分析" />
+          <div className="cf-module-body">
+            <Panel title="应用流量分布" icon="chart-column">
+              <Canvas />
+            </Panel>
+          </div>
+        </section>
+
+        {/* ===== 模块九:无线优化方案下发 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1.45s" }}>
+          <ModuleHead tool="无线优化方案下发" />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+            <Panel title="数字地图" icon="map-pin" map />
+          </div>
+        </section>
+
+        {/* ===== 模块十:广域优化方案下发 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1.6s" }}>
+          <ModuleHead tool="广域优化方案下发" />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+            <Panel title="数字地图" icon="map-pin" map />
+          </div>
+        </section>
+
+        {/* ===== 模块十一:有线优化方案下发 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1.75s" }}>
+          <ModuleHead tool="有线优化方案下发" />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+            <Panel title="数字地图" icon="map-pin" map />
+          </div>
+        </section>
+
+        {/* ===== 模块十二:iFlow仿真 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1.9s" }}>
+          <ModuleHead tool="iFlow仿真" />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+          </div>
+        </section>
+
+        {/* ===== 模块十三:结果 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "2.05s" }}>
+          <ModuleHead tool="结果" plain />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+            <div className="cf-panel-row">
+              <Panel title="平均时延趋势" icon="timer">
+                <Canvas />
+              </Panel>
+              <Panel title="平均丢包率趋势" icon="trending-down">
+                <Canvas />
+              </Panel>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <div className="cf-zoom">
+        <button
+          className="cf-zoom-btn"
+          type="button"
+          onClick={zoomIn}
+          disabled={zoom >= ZOOM_MAX}
+          aria-label="放大"
+        >
+          <Icon name="plus" size="0.875rem" />
+        </button>
+        <button
+          className="cf-zoom-btn"
+          type="button"
+          onClick={zoomOut}
+          disabled={zoom <= ZOOM_MIN}
+          aria-label="缩小"
+        >
+          <Icon name="minus" size="0.875rem" />
+        </button>
+      </div>
+    </div>
+  );
+}
