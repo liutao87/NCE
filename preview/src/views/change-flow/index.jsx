@@ -52,7 +52,7 @@ function Panel({
       <div
         className={`cf-panel-body ${boxed ? "cf-panel-body--boxed" : ""} ${
           map ? "cf-panel-body--map" : ""
-        }`}
+        } ${map && !mapData ? "cf-panel-body--map-main" : ""}`}
       >
         {map ? <FlowMap data={mapData} /> : children}
       </div>
@@ -308,7 +308,20 @@ const FLOW_COLUMNS = [
       { label: "AP", top: 80 },
     ],
   },
-  { icon: "monitor", nodes: [{ label: "智能办公电脑", top: 15 }] },
+  {
+    icon: "monitor",
+    // 智能办公电脑节点上方的提示卡片(风险提醒 + 用户指标表单)
+    card: {
+      icon: "triangle-alert",
+      title: "风险提醒",
+      fields: [
+        { title: "用户MAC", label: "A1:B2:C3:D4:E5:F6" },
+        { title: "时延", label: "101ms" },
+        { title: "丢包", label: "30%" },
+      ],
+    },
+    nodes: [{ label: "智能办公电脑", top: 15 }],
+  },
 ];
 
 // 连线:[列1, 节点1, 列2, 节点2, straight?, color?] — straight=true 画直线;默认阶梯折线(圆角);
@@ -488,6 +501,30 @@ function FlowMap({ data }) {
       <div className="cf-flowmap-cols">
         {columns.map((col, ci) => (
           <div className="cf-flowmap-col" key={ci}>
+            {col.card ? (
+              <div className="cf-flowmap-card">
+                <div className="cf-flowmap-card-head">
+                  <Icon name={col.card.icon} size="0.875rem" color="#FFFFFF" />
+                  <span className="cf-flowmap-card-title">
+                    {col.card.title}
+                  </span>
+                </div>
+                {col.card.fields ? (
+                  <div className="cf-flowmap-card-body">
+                    {col.card.fields.map((f) => (
+                      <div className="cf-flowmap-card-field" key={f.title}>
+                        <span className="cf-flowmap-card-field-title">
+                          {f.title}
+                        </span>
+                        <span className="cf-flowmap-card-field-label">
+                          {f.label}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             {col.nodes.map((n, ni) => (
               <div
                 className={`cf-flowmap-node ${
