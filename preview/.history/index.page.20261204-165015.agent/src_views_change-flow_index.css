@@ -1,0 +1,562 @@
+/* ===== ChangeFlow 配置变更流程画布 =====
+   根容器:深色运维控制台风格,填充 AI 页右侧画布(顶栏固定 + 模块区滚动) */
+
+.cf {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: #141418;
+  color: #e0e0e0;
+  overflow: hidden;
+  font-family: var(--font-family);
+}
+
+/* 背景网格 */
+.cf::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    rgba(255, 255, 255, 0.018) 1px,
+    transparent 0
+  );
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 内容层 */
+.cf-topbar,
+.cf-flow {
+  position: relative;
+  z-index: 1;
+}
+
+/* ===== 动画定义 ===== */
+@keyframes cfFadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.cf-anim {
+  opacity: 0;
+  animation: cfFadeInUp 0.7s ease-in-out forwards;
+}
+
+/* ===== 顶部导航栏 ===== */
+.cf-topbar {
+  flex-shrink: 0;
+  height: 3.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1rem;
+  background: linear-gradient(180deg, #1c1c22 0%, #18181d 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* 视图缩放控件 */
+.cf-zoom {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 6px;
+  z-index: 10;
+}
+.cf-zoom-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: 4px;
+  color: #b0b0b0;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.cf-zoom-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.cf-zoom-btn:disabled {
+  color: #555;
+  cursor: not-allowed;
+}
+
+/* ===== 流程画布:上下布局,7 个工具执行模块 ===== */
+.cf-flow {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem; /* 模块间距 */
+  padding: 1.25rem 2rem;
+  transform-origin: top center;
+}
+.cf-flow::-webkit-scrollbar {
+  width: 0.375rem;
+}
+.cf-flow::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: var(--radius-full);
+}
+
+/* ----- 模块 ----- */
+.cf-module {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem; /* 首行与卡片的间距 */
+}
+
+/* 模块首行:左「执行 XX 工具」/ 右「仅看结论」复选框,两端对齐 */
+.cf-module-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  color: #939393; /* 首行文本统一灰色 */
+}
+
+.cf-module-tool {
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+  color: #939393;
+}
+
+/* 复选框文字色(高于 antd 运行时 wrapper 规则) */
+.cf-module-head .cf-module-check {
+  color: #939393;
+}
+
+/* 模块内卡片纵向堆叠 */
+.cf-module-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* ----- 通用结果卡片:背景 rgba(42,42,42,0.75),圆角 0.5rem ----- */
+.cf-panel {
+  min-width: 0;
+  padding: 1rem;
+  line-height: 1.5rem;
+  background: rgba(42, 42, 42, 0.75);
+  border-radius: 0.5rem;
+}
+
+/* 与 2×2 栅格卡片同宽:栅格列宽 = (100% - 1rem 间距) / 2 */
+.cf-panel--half {
+  width: calc(50% - 0.5rem);
+}
+
+/* 卡片标题行:图标(0.875rem) + 标题(1rem,#fff) */
+.cf-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem; /* 图标与标题间距 */
+  font-size: 1rem;
+  color: #fff;
+}
+
+/* 标题行右侧附加内容(如位置选择器:文本 + 下拉图标),紧随标题 */
+.cf-panel-title-extra {
+  margin-left: 0.5rem; /* 与标题间距 */
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: #939393;
+}
+
+/* 标题行最右侧:方框右上角箭头图标(external-link) */
+.cf-panel-title-link {
+  margin-left: auto; /* 推至标题行最右 */
+}
+
+.cf-panel-body {
+  margin-top: 1rem;
+}
+
+/* 用户详情卡内容区:带边框容器 */
+.cf-panel-body--boxed {
+  padding: 1rem;
+  border: 1px solid rgba(243, 243, 243, 0.15); /* #f3f3f3 15% */
+  border-radius: 0.5rem;
+}
+
+/* 数字地图卡内容区:点状矩阵背景(点 rgba(201,201,201,0.2),底色 #191919) */
+.cf-panel-body--map {
+  min-height: 8rem;
+  border-radius: 0.375rem;
+  background-color: #191919;
+  background-image: radial-gradient(rgba(201, 201, 201, 0.2) 1px, transparent 1px);
+  background-size: 1rem 1rem; /* 点距 16px 矩阵 */
+}
+
+/* ----- 数字地图卡:拓扑流程图(HTML 节点 + SVG 直线层) ----- */
+.cf-flowmap {
+  position: relative; /* 连线层定位基准 */
+}
+
+/* 连线层:铺满容器,不拦截交互 */
+.cf-flowmap-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 阶梯折线(拐弯处圆角,相交处直角穿越),默认绿色,个别连线用 stroke 属性覆写 */
+.cf-flowmap-line {
+  fill: none;
+  stroke: #36C18D;
+  stroke-width: 1.5;
+}
+
+/* 节点列:7 列均分,画布固定高度,节点按 top% 垂直定位 */
+.cf-flowmap-cols {
+  position: relative; /* 节点层位于连线层之上 */
+  display: flex;
+  align-items: stretch;
+  height: 30rem; /* 画布高度(容纳 15/35/55/75/94 五行) */
+}
+
+.cf-flowmap-col {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative; /* 节点绝对定位基准 */
+}
+
+/* 节点:绝对定位(top% 为块中心),图标在上、文本在下,无边框 */
+.cf-flowmap-node {
+  position: absolute;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* 暗化节点(非焦点路径):半透明 */
+.cf-flowmap-node--dim {
+  opacity: 0.4;
+}
+
+.cf-flowmap-node-icon {
+  display: inline-flex; /* 连线锚点:图标几何中心 */
+}
+
+.cf-flowmap-node-text {
+  font-size: 0.75rem;
+  color: #e0e0e0;
+  white-space: nowrap;
+  text-align: center;
+}
+
+/* 占位内容区(数字地图/趋势图等待呈现) */
+.cf-panel-canvas {
+  min-height: 8rem;
+  border-radius: 0.375rem;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* ----- 用户详情卡:头像头部 + 详情表单 ----- */
+/* 头部:左圆圈头像 + 右侧上下信息,左右间距 1rem */
+.cf-user-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.cf-user-avatar {
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: #2171f3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cf-user-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.cf-user-name {
+  font-size: 0.875rem;
+  color: #fff;
+}
+
+/* 接入时间:两部分文本 — 标签 #939393 + 时间值 #C9C9C9 */
+.cf-user-time {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cf-user-time-label {
+  font-size: 0.875rem;
+  color: #939393;
+}
+
+.cf-user-time-value {
+  font-size: 0.875rem;
+  color: #c9c9c9;
+}
+
+/* 详情表单:3 行 2 列,列间距 2.5rem,行间距 0.75rem */
+.cf-user-form {
+  margin-top: 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 2.5rem;
+  row-gap: 0.75rem;
+}
+
+.cf-user-field {
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+
+.cf-user-field-label {
+  flex-shrink: 0;
+  min-width: 5.5rem; /* 标签统一宽度,值统一对齐 */
+  font-size: 0.875rem;
+  color: #939393;
+}
+
+.cf-user-field-value {
+  min-width: 0;
+  font-size: 0.875rem;
+  color: #fff;
+  word-break: break-all; /* MAC/地址等长值防溢出 */
+}
+
+/* ----- 路径信息卡:五段路径(端点 = 上图标 + 下文本,连线连接两图标),纵向排列 ----- */
+.cf-path-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cf-path-step {
+  min-width: 0;
+}
+
+/* 端点 + 连线行:连线垂直对齐图标中心,线与图标水平间距 0.25rem */
+.cf-path-step-line {
+  min-width: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+/* 端点组:固定宽度(容纳最长端点文本),左侧图标列/右侧图标列上下行对齐,连线等长 */
+.cf-path-endpoint-wrap {
+  flex-shrink: 0;
+  width: 4.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* 端点图标:1.75rem × 1.5rem */
+.cf-path-endpoint-icon {
+  width: 1.75rem;
+  height: 1.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cf-path-endpoint {
+  font-size: 0.8125rem;
+  color: #fff;
+}
+
+/* 连线:撑满两图标之间的剩余宽度,垂直居中于图标(图标高 1.5rem,中心 0.75rem) */
+.cf-path-connector {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 1rem;
+  height: 1.5px;
+  margin-top: 0.75rem;
+  background: #36C18D;
+}
+
+/* 连线上方文本:水平居中于连线中段,底部紧贴连线(无间距) */
+.cf-path-step-label {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  line-height: 1.25rem;
+  font-size: 0.75rem;
+  color: #fff;
+  white-space: nowrap;
+}
+
+/* ----- 双卡并排(丢包率/时延趋势),卡片间距 1rem ----- */
+.cf-panel-row {
+  display: flex;
+  gap: 1rem;
+}
+
+.cf-panel-row .cf-panel {
+  flex: 1 1 0;
+}
+
+/* ----- 2×2 卡片栅格(有线类问题排障),卡片间距 1rem ----- */
+.cf-panel-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+/* ===== 用户接入情况统计面板 ===== */
+.cf-access-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 面板头部:左图标+标题,最右侧分享图标 */
+.cf-access-head {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.cf-access-icon {
+  flex: 0 0 auto;
+  color: #ffffff;
+}
+
+.cf-access-title {
+  flex: 1 1 0;
+  font-size: 0.875rem;
+  font-weight: var(--font-weight-medium);
+  color: #ffffff;
+}
+
+.cf-access-share {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 0.25rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.cf-access-share:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+/* 表格区域 */
+.cf-access-table {
+  margin-top: 0.75rem;
+}
+
+/* 表头行 */
+.cf-access-thead {
+  display: flex;
+  align-items: center;
+  height: 2.25rem;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 0.25rem;
+}
+
+/* 表头单元格(除第一个外,其余前面有竖线分隔) */
+.cf-access-th {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 0.625rem;
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.cf-access-th.is-divider {
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* 数据行 */
+.cf-access-row {
+  display: flex;
+  align-items: center;
+  height: 2.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.cf-access-row:last-child {
+  border-bottom: none;
+}
+
+/* 数据单元格(除第一个外,其余前面有竖线分隔) */
+.cf-access-td {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0 0.625rem;
+  font-size: 0.75rem;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cf-access-td.is-divider {
+  border-left: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* 表格底部:总计 + 分页 */
+.cf-access-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.625rem;
+}
+
+.cf-access-total {
+  font-size: 0.75rem;
+  color: #9a9a9a;
+  white-space: nowrap;
+}

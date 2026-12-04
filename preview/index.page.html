@@ -11048,9 +11048,162 @@ const LATENCY_TREND_OPTION = {
   legend: { show: false },
 };
 
+// 交换机1接口10GE1/0/5的发光功率趋势:y 轴 -12~6 步长 3,单位 dBm;
+// 6 个时间点,值在 -6 左右震荡,平滑蓝色曲线 + 蓝色半透明面积填充
+const OPTICAL_TIMES = ["10:00", "10:01", "10:02", "10:03", "10:04", "10:05"];
+const OPTICAL_POWER_VALUES = [-5.8, -6.0, -5.9, -6.1, -6.0, -5.9];
+
+const OPTICAL_POWER_TREND_OPTION = {
+  data: OPTICAL_TIMES.map((t, i) => ({
+    时间: t,
+    发光功率: OPTICAL_POWER_VALUES[i],
+  })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "发光功率(dBm)",
+  yAxis: {
+    min: -12,
+    max: 6,
+    interval: 3,
+    axisLabel: { color: "#939393" },
+    nameTextStyle: { color: "#ffffff" },
+  },
+  smooth: true,
+  area: true,
+  color: ["#2070f3"],
+  legend: { show: false },
+};
+
+// 交换机2接口10GE1/0/5的发光功率趋势:y 轴 -12~6 步长 3(刻度 -12 -9 -6 -3 0 3 6),单位 dBm;
+// 6 个时间点(10:00~10:05),值在 -8~-4 左右徘徊,平滑蓝色曲线 + 蓝色半透明面积填充;
+// 刻度值 #939393,y 轴标题白色
+const OPTICAL_POWER2_VALUES = [-6.0, -5.5, -7.0, -4.5, -6.5, -5.0];
+
+const OPTICAL_POWER2_TREND_OPTION = {
+  data: OPTICAL_TIMES.map((t, i) => ({
+    时间: t,
+    发光功率: OPTICAL_POWER2_VALUES[i],
+  })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "发光功率(dBm)",
+  yAxis: {
+    min: -12,
+    max: 6,
+    interval: 3,
+    axisLabel: { color: "#939393" },
+    nameTextStyle: { color: "#ffffff" },
+  },
+  smooth: true,
+  area: true,
+  color: ["#2070f3"],
+  legend: { show: false },
+};
+
+// 汇聚交换机1接口10GE1/0/0的发光功率趋势:y 轴 -12~6 步长 3(刻度 -12 -9 -6 -3 0 3 6),单位 dBm;
+// 6 个时间点(10:00~10:05),值从 6 震荡降低到 -6,平滑蓝色曲线 + 蓝色半透明面积填充;
+// 刻度值 #939393,y 轴标题白色
+const OPTICAL_POWER3_VALUES = [6.0, 4.5, 2.0, -1.0, -3.5, -6.0];
+
+const OPTICAL_POWER3_TREND_OPTION = {
+  data: OPTICAL_TIMES.map((t, i) => ({
+    时间: t,
+    发光功率: OPTICAL_POWER3_VALUES[i],
+  })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "发光功率(dBm)",
+  yAxis: {
+    min: -12,
+    max: 6,
+    interval: 3,
+    axisLabel: { color: "#939393" },
+    nameTextStyle: { color: "#ffffff" },
+  },
+  smooth: true,
+  area: true,
+  color: ["#2070f3"],
+  legend: { show: false },
+};
+
+// 汇聚交换机2接口10GE1/0/0的发光功率趋势:y 轴 -12~6 步长 3(刻度 -12 -9 -6 -3 0 3 6),单位 dBm;
+// 6 个时间点(10:00~10:05),值从 6 平滑下降到 -10;在 -4.5 处画红色虚线 markLine;
+// visualMap 分段着色:大于 -4.5 蓝色,小于 -4.5 红色(通过 onChartRendered 注入 raw echarts)
+const OPTICAL_POWER4_VALUES = [6.0, 3.0, 0.0, -4.0, -7.0, -10.0];
+
+const OPTICAL_POWER4_TREND_OPTION = {
+  data: OPTICAL_TIMES.map((t, i) => ({
+    时间: t,
+    发光功率: OPTICAL_POWER4_VALUES[i],
+  })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "发光功率(dBm)",
+  yAxis: {
+    min: -12,
+    max: 6,
+    interval: 3,
+    axisLabel: { color: "#939393" },
+    nameTextStyle: { color: "#ffffff" },
+  },
+  smooth: true,
+  area: true,
+  color: ["#2070f3"],
+  legend: { show: false },
+};
+
 // 趋势面积图:固定高度,深色卡片上自适应
 function TrendChart({ option }) {
   return <Chart name="LineChart" option={option} style={{ height: "13rem" }} />;
+}
+
+// 分段着色趋势面积图:渲染后通过 onChartRendered 注入 visualMap(-4.5 蓝色/红色分段)
+// 与 markLine(-4.5 红色虚线);每次暗色重建后自动重新注入。
+// 用 getOption()/setOption() 全量回写,避免 setOption merge 在 series[].markLine.data
+// 上产生 [undefined, {yAxis}] 之类的合并残留,引发 "Cannot read properties of
+// undefined (reading 'coord')" 渲染错误;dimension 省略,默认取末维(y 值)。
+function OpticalThresholdChart({ option }) {
+  const handleRendered = (chart) => {
+    const ec = chart.getEchartsInstance();
+    if (!ec) return;
+    try {
+      const opt = ec.getOption();
+      // visualMap 分段着色:大于 -4.5 蓝色,小于等于 -4.5 红色
+      // dimension 省略 → 默认取数据末维(1D 数据即 value 本身)为着色依据
+      opt.visualMap = [
+        {
+          show: false,
+          type: "piecewise",
+          seriesIndex: 0,
+          pieces: [
+            { gt: -4.5, color: "#2070f3" },
+            { lte: -4.5, color: "#E54545" },
+          ],
+        },
+      ];
+      // markLine:整对象替换(非 merge),杜绝 data 数组合并残留
+      if (opt.series && opt.series[0]) {
+        opt.series[0].markLine = {
+          symbol: "none",
+          silent: true,
+          label: { show: false },
+          lineStyle: {
+            color: "#E54545",
+            type: "dashed",
+            width: 1.5,
+          },
+          data: [{ yAxis: -4.5 }],
+        };
+      }
+      ec.setOption(opt);
+    } catch (e) {
+      // 注入失败时图表仍以基础 option 渲染,不影响页面其他图表
+    }
+  };
+  return (
+    <Chart
+      name="LineChart"
+      option={option}
+      onChartRendered={handleRendered}
+      style={{ height: "13rem" }}
+    />
+  );
 }
 
 // ----- 数字地图卡:自左向右连线拓扑流程图 -----
@@ -11578,17 +11731,17 @@ function ChangeFlow(props) {
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW} />
             <div className="cf-panel-grid">
-              <Panel title="端口状态" icon="plug" noLink>
-                <Canvas />
+              <Panel title="交换机1接口10GE1/0/5的发光功率趋势" icon="plug" noLink>
+                <TrendChart option={OPTICAL_POWER_TREND_OPTION} />
               </Panel>
-              <Panel title="链路利用率" icon="link" noLink>
-                <Canvas />
+              <Panel title="交换机2接口10GE1/0/5的发光功率趋势" icon="link" noLink>
+                <TrendChart option={OPTICAL_POWER2_TREND_OPTION} />
               </Panel>
-              <Panel title="错包统计" icon="triangle-alert" noLink>
-                <Canvas />
+              <Panel title="汇聚交换机1接口10GE1/0/0的发光功率趋势" icon="triangle-alert" noLink>
+                <TrendChart option={OPTICAL_POWER3_TREND_OPTION} />
               </Panel>
-              <Panel title="光模块状态" icon="zap" noLink>
-                <Canvas />
+              <Panel title="汇聚交换机2接口10GE1/0/0的发光功率趋势" icon="zap" noLink>
+                <OpticalThresholdChart option={OPTICAL_POWER4_TREND_OPTION} />
               </Panel>
             </div>
           </div>
