@@ -459,14 +459,14 @@
 
 .cf-access-icon {
   flex: 0 0 auto;
-  color: #e8e8e8;
+  color: #ffffff;
 }
 
 .cf-access-title {
   flex: 1 1 0;
   font-size: 0.875rem;
   font-weight: var(--font-weight-medium);
-  color: #e8e8e8;
+  color: #ffffff;
 }
 
 .cf-access-share {
@@ -536,7 +536,7 @@
   min-width: 0;
   padding: 0 0.625rem;
   font-size: 0.75rem;
-  color: #e0e0e0;
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

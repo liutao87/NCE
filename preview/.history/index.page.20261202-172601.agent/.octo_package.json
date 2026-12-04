@@ -1,8 +1,0 @@
-{
-  "name": "octo-plugin-sdk-seed",
-  "version": "0.0.0",
-  "private": true,
-  "dependencies": {
-    "@opencode-ai/plugin": "1.14.41"
-  }
-}

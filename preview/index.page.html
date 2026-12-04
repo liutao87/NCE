@@ -7696,14 +7696,14 @@ input.ant-input.ant-input-sm {
 
 .cf-access-icon {
   flex: 0 0 auto;
-  color: #e8e8e8;
+  color: #ffffff;
 }
 
 .cf-access-title {
   flex: 1 1 0;
   font-size: 0.875rem;
   font-weight: var(--font-weight-medium);
-  color: #e8e8e8;
+  color: #ffffff;
 }
 
 .cf-access-share {
@@ -7773,7 +7773,7 @@ input.ant-input.ant-input-sm {
   min-width: 0;
   padding: 0 0.625rem;
   font-size: 0.75rem;
-  color: #e0e0e0;
+  color: #ffffff;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -8377,7 +8377,6 @@ function useApp() {
 /* ===== assets/shared/icon.jsx ===== */
 (function () {
   const LUCIDE = {
-    "activity": [["path",{"d":"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"}]],
     "arrow-left": [["path",{"d":"m12 19-7-7 7-7"}],["path",{"d":"M19 12H5"}]],
     "arrow-left-right": [["path",{"d":"M8 3 4 7l4 4"}],["path",{"d":"M4 7h16"}],["path",{"d":"m16 21 4-4-4-4"}],["path",{"d":"M20 17H4"}]],
     "arrow-right": [["path",{"d":"M5 12h14"}],["path",{"d":"m12 5 7 7-7 7"}]],
@@ -10872,11 +10871,79 @@ function ContentGen() {
   Object.assign(__export, { ContentGen });
 })();
 
+/* ===== assets/shared/chart.jsx ===== */
+(function () {
+  const { useRef, useEffect, useState, forwardRef, useImperativeHandle } = React;
+// Chart — HUICharts 的 React 封装(命令式 → 声明式)
+// 底层: echarts + hui-charts.umd.js(全局 HUICharts),配置项 option 原样透传给 setSimpleOption。
+// 暗色联动:自动监听 <html> 的 .dark class,切换 hdesign-light / hdesign-dark 主题并重建图表。
+const Chart = forwardRef(function Chart(
+  { name, option, className, style, onChartRendered },
+  ref
+) {
+  const containerRef = useRef(null);
+  const chartRef = useRef(null);
+  const renderedRef = useRef(onChartRendered);
+  renderedRef.current = onChartRendered;
+
+  // .dark 切换 → 递增 tick 触发主 effect 重建(走同一条 init/dispose 路径)
+  const [darkTick, setDarkTick] = useState(0);
+  useEffect(() => {
+    const mo = new MutationObserver(() => setDarkTick((t) => t + 1));
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => mo.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const dom = containerRef.current;
+    if (!dom || !window.HUICharts) return;
+
+    const isDark = document.documentElement.classList.contains("dark");
+    const chart = new HUICharts();
+    chart.init(dom, { renderer: "svg"});
+    chart.setSimpleOption(name, {
+      theme: isDark ? "hdesign-dark" : "hdesign-light",
+      a2ui: true,
+      ...option,
+    });
+    chart.render();
+    chartRef.current = chart;
+    if (renderedRef.current) renderedRef.current(chart);
+
+    // 容器尺寸变化(侧栏折叠/窗口缩放/响应式) → 同步画布
+    const ro = new ResizeObserver(() => {
+      if (chartRef.current && !chartRef.current._disposed) chart.resize();
+    });
+    ro.observe(dom);
+
+    return () => {
+      ro.disconnect();
+      try { chart.dispose(); } catch (e) { /* 容器已卸载时静默 */ }
+      chartRef.current = null;
+    };
+    // JSON.stringify 作 dep:option 是 JSX 内联对象,内容不变则不重建
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name, JSON.stringify(option), darkTick]);
+
+  useImperativeHandle(ref, () => ({
+    getEchartsInstance: () => (chartRef.current ? chartRef.current.getEchartsInstance() : null),
+    resizeHandler: () => {
+      if (chartRef.current) chartRef.current.resize();
+    },
+  }), []);
+
+  const wrapperStyle = { width: "100%", height: "100%", ...style };
+  return <div ref={containerRef} className={className} style={wrapperStyle} />;
+});
+  Object.assign(__export, { Chart });
+})();
+
 /* ===== src/views/change-flow/index.jsx ===== */
 (function () {
   const { useState, useRef, useLayoutEffect } = React;
   const { Checkbox, Pagination } = antd;
   const { Icon } = __export;
+  const Chart = __export.Chart;
 // Layer 4: 配置变更流程 — .cf-flow 画布(上下布局,13 个工具执行结果模块)
 // 模块 = 首行(执行 XX 工具 + 仅看结论复选框,两端对齐) + 结果卡片纵向堆叠;
 // 卡片统一深色底 rgba(42,42,42,0.75),圆角 0.5rem
@@ -10938,7 +11005,55 @@ function Canvas() {
   return <div className="cf-panel-canvas" />;
 }
 
-// ----- 数字地图卡:自左向右连线拓扑流程图(默认全量拓扑) -----
+// ----- 趋势面积图(平均丢包率 / 平均时延) -----
+// 5 个时间点的平滑蓝色曲线 + 蓝色半透明面积填充;
+// y 轴固定刻度 + #939393 刻度值,图例隐藏,标题白色
+const TREND_TIMES = ["08:00", "08:30", "09:00", "10:00", "10:30"];
+const LOSS_TREND_VALUES = [2, 5, 3, 8, 6]; // 0~10 间浮动(%)
+const LATENCY_TREND_VALUES = [5, 15, 10, 25, 20]; // 0~30 间浮动
+
+// 平均丢包率趋势:y 轴 0~60 步长 10,单位 %
+const LOSS_TREND_OPTION = {
+  data: TREND_TIMES.map((t, i) => ({ 时间: t, 丢包率: LOSS_TREND_VALUES[i] })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "丢包率(%)",
+  yAxis: {
+    min: 0,
+    max: 60,
+    interval: 10,
+    axisLabel: { color: "#939393" },
+    nameTextStyle: { color: "#ffffff" },
+  },
+  smooth: true,
+  area: true,
+  color: ["#2070f3"],
+  legend: { show: false },
+};
+
+// 平均时延趋势:y 轴 0~180 步长 30
+const LATENCY_TREND_OPTION = {
+  data: TREND_TIMES.map((t, i) => ({ 时间: t, 时延: LATENCY_TREND_VALUES[i] })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "时延",
+  yAxis: {
+    min: 0,
+    max: 180,
+    interval: 30,
+    axisLabel: { color: "#939393" },
+    nameTextStyle: { color: "#ffffff" },
+  },
+  smooth: true,
+  area: true,
+  color: ["#2070f3"],
+  legend: { show: false },
+};
+
+// 趋势面积图:固定高度,深色卡片上自适应
+function TrendChart({ option }) {
+  return <Chart name="LineChart" option={option} style={{ height: "13rem" }} />;
+}
+
+// ----- 数字地图卡:自左向右连线拓扑流程图 -----
 // 7 列:专线 → 防火墙 → 核心 → 汇聚 → 接入交换机 → AP → 终端(每列一个图标)
 // top = 节点块中心垂直位置(%);防火墙/核心同线(50%),汇聚1/2 对称分居核心上下(40%/60%):
 // 15%:交换机1/AP-1/智能办公电脑 | 27%:AP#2(交换机1 下联空档行) | 40%:汇聚1/交换机2/AP#3
@@ -11409,20 +11524,8 @@ function ChangeFlow(props) {
                 ))}
               </div>
             </Panel>
-            <Panel
-              title="数字地图"
-              icon="map-pin"
-              map
-              titleExtra={
-                <span className="cf-panel-title-extra">
-                  A制造工厂/采集中心
-                  <Icon name="chevron-down" size="0.875rem" color="#939393" />
-                </span>
-              }
-            />
-            <Panel title="User Access Statistics" icon="activity">
-              <Canvas />
-            </Panel>
+            <Panel title="数字地图" icon="map-pin" map />
+            <AccessStatsPanel />
           </div>
         </section>
 
@@ -11443,11 +11546,11 @@ function ChangeFlow(props) {
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW} />
             <div className="cf-panel-row">
-              <Panel title="平均丢包率趋势" icon="trending-down" noLink>
-                <Canvas />
+              <Panel title="平均丢包率趋势" icon="trending-down">
+                <TrendChart option={LOSS_TREND_OPTION} />
               </Panel>
-              <Panel title="平均时延趋势" icon="timer" noLink>
-                <Canvas />
+              <Panel title="平均时延趋势" icon="timer">
+                <TrendChart option={LATENCY_TREND_OPTION} />
               </Panel>
             </div>
           </div>
@@ -11552,11 +11655,11 @@ function ChangeFlow(props) {
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" map />
             <div className="cf-panel-row">
-              <Panel title="平均时延趋势" icon="timer" noLink>
-                <Canvas />
+              <Panel title="平均时延趋势" icon="timer">
+                <TrendChart option={LATENCY_TREND_OPTION} />
               </Panel>
-              <Panel title="平均丢包率趋势" icon="trending-down" noLink>
-                <Canvas />
+              <Panel title="平均丢包率趋势" icon="trending-down">
+                <TrendChart option={LOSS_TREND_OPTION} />
               </Panel>
             </div>
           </div>

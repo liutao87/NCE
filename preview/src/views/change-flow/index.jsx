@@ -1,6 +1,7 @@
 import { useState, useRef, useLayoutEffect } from "react";
 import { Checkbox, Pagination } from "antd";
 import { Icon } from "../../../assets/shared/icon.jsx";
+import Chart from "../../../assets/shared/chart.jsx";
 import "./index.css";
 
 // Layer 4: 配置变更流程 — .cf-flow 画布(上下布局,13 个工具执行结果模块)
@@ -64,7 +65,55 @@ function Canvas() {
   return <div className="cf-panel-canvas" />;
 }
 
-// ----- 数字地图卡:自左向右连线拓扑流程图(默认全量拓扑) -----
+// ----- 趋势面积图(平均丢包率 / 平均时延) -----
+// 5 个时间点的平滑蓝色曲线 + 蓝色半透明面积填充;
+// y 轴固定刻度 + #939393 刻度值,图例隐藏,标题白色
+const TREND_TIMES = ["08:00", "08:30", "09:00", "10:00", "10:30"];
+const LOSS_TREND_VALUES = [2, 5, 3, 8, 6]; // 0~10 间浮动(%)
+const LATENCY_TREND_VALUES = [5, 15, 10, 25, 20]; // 0~30 间浮动
+
+// 平均丢包率趋势:y 轴 0~60 步长 10,单位 %
+const LOSS_TREND_OPTION = {
+  data: TREND_TIMES.map((t, i) => ({ 时间: t, 丢包率: LOSS_TREND_VALUES[i] })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "丢包率(%)",
+  yAxis: {
+    min: 0,
+    max: 60,
+    interval: 10,
+    axisLabel: { color: "#939393" },
+    nameTextStyle: { color: "#ffffff" },
+  },
+  smooth: true,
+  area: true,
+  color: ["#2070f3"],
+  legend: { show: false },
+};
+
+// 平均时延趋势:y 轴 0~180 步长 30
+const LATENCY_TREND_OPTION = {
+  data: TREND_TIMES.map((t, i) => ({ 时间: t, 时延: LATENCY_TREND_VALUES[i] })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "时延",
+  yAxis: {
+    min: 0,
+    max: 180,
+    interval: 30,
+    axisLabel: { color: "#939393" },
+    nameTextStyle: { color: "#ffffff" },
+  },
+  smooth: true,
+  area: true,
+  color: ["#2070f3"],
+  legend: { show: false },
+};
+
+// 趋势面积图:固定高度,深色卡片上自适应
+function TrendChart({ option }) {
+  return <Chart name="LineChart" option={option} style={{ height: "13rem" }} />;
+}
+
+// ----- 数字地图卡:自左向右连线拓扑流程图 -----
 // 7 列:专线 → 防火墙 → 核心 → 汇聚 → 接入交换机 → AP → 终端(每列一个图标)
 // top = 节点块中心垂直位置(%);防火墙/核心同线(50%),汇聚1/2 对称分居核心上下(40%/60%):
 // 15%:交换机1/AP-1/智能办公电脑 | 27%:AP#2(交换机1 下联空档行) | 40%:汇聚1/交换机2/AP#3
@@ -535,20 +584,8 @@ export default function ChangeFlow(props) {
                 ))}
               </div>
             </Panel>
-            <Panel
-              title="数字地图"
-              icon="map-pin"
-              map
-              titleExtra={
-                <span className="cf-panel-title-extra">
-                  A制造工厂/采集中心
-                  <Icon name="chevron-down" size="0.875rem" color="#939393" />
-                </span>
-              }
-            />
-            <Panel title="User Access Statistics" icon="activity">
-              <Canvas />
-            </Panel>
+            <Panel title="数字地图" icon="map-pin" map />
+            <AccessStatsPanel />
           </div>
         </section>
 
@@ -569,11 +606,11 @@ export default function ChangeFlow(props) {
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW} />
             <div className="cf-panel-row">
-              <Panel title="平均丢包率趋势" icon="trending-down" noLink>
-                <Canvas />
+              <Panel title="平均丢包率趋势" icon="trending-down">
+                <TrendChart option={LOSS_TREND_OPTION} />
               </Panel>
-              <Panel title="平均时延趋势" icon="timer" noLink>
-                <Canvas />
+              <Panel title="平均时延趋势" icon="timer">
+                <TrendChart option={LATENCY_TREND_OPTION} />
               </Panel>
             </div>
           </div>
@@ -678,11 +715,11 @@ export default function ChangeFlow(props) {
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" map />
             <div className="cf-panel-row">
-              <Panel title="平均时延趋势" icon="timer" noLink>
-                <Canvas />
+              <Panel title="平均时延趋势" icon="timer">
+                <TrendChart option={LATENCY_TREND_OPTION} />
               </Panel>
-              <Panel title="平均丢包率趋势" icon="trending-down" noLink>
-                <Canvas />
+              <Panel title="平均丢包率趋势" icon="trending-down">
+                <TrendChart option={LOSS_TREND_OPTION} />
               </Panel>
             </div>
           </div>
