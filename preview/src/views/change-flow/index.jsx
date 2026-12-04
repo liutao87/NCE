@@ -3,15 +3,17 @@ import { Checkbox, Pagination } from "antd";
 import { Icon } from "../../../assets/shared/icon.jsx";
 import "./index.css";
 
-// Layer 4: 配置变更流程 — .cf-flow 画布(上下布局,7 个工具执行结果模块)
+// Layer 4: 配置变更流程 — .cf-flow 画布(上下布局,13 个工具执行结果模块)
 // 模块 = 首行(执行 XX 工具 + 仅看结论复选框,两端对齐) + 结果卡片纵向堆叠;
 // 卡片统一深色底 rgba(42,42,42,0.75),圆角 0.5rem
 
-// 模块首行:左「执行 XX 工具」/ 右「仅看结论」复选框
-function ModuleHead({ tool }) {
+// 模块首行:左「执行 XX 工具」(plain=true 时直接显示原文)/ 右「仅看结论」复选框
+function ModuleHead({ tool, plain = false }) {
   return (
     <div className="cf-module-head">
-      <span className="cf-module-tool">执行 {tool} 工具</span>
+      <span className="cf-module-tool">
+        {plain ? tool : `执行 ${tool} 工具`}
+      </span>
       <Checkbox className="cf-module-check">仅看结论</Checkbox>
     </div>
   );
@@ -87,13 +89,15 @@ const FLOW_COLUMNS = [
   { icon: "monitor", nodes: [{ label: "智能办公电脑", top: 15 }] },
 ];
 
-// 连线:[列1, 节点1, 列2, 节点2, straight?] — straight=true 时画直线,默认阶梯折线(直角)
+// 连线:[列1, 节点1, 列2, 节点2, straight?, color?] — straight=true 画直线;默认阶梯折线(圆角);
+// 未指定 color 时用 .cf-flowmap-line 的默认色(#36C18D)
 const FLOW_LINKS = [
-  [0, 0, 1, 0], [0, 1, 1, 0], [0, 2, 1, 0], // 三条专线 → 防火墙
+  [0, 0, 1, 0, false, "#E54545"], // 移动专线 → 防火墙(红色标注)
+  [0, 1, 1, 0], [0, 2, 1, 0], // Internet/联通专线 → 防火墙
   [1, 0, 2, 0], // 防火墙 → 核心交换机
   [2, 0, 3, 0], [2, 0, 3, 1], // 核心交换机 → 汇聚1/2
   [3, 0, 4, 1, true], // 汇聚1 → 交换机2(直线,同行)
-  [3, 1, 4, 0], // 汇聚2 → 交换机1
+  [3, 1, 4, 0, false, "#E54545"], // 汇聚2 → 交换机1(红色标注)
   [3, 1, 4, 2, true], // 汇聚2 → 交换机3(直线,同行)
   [3, 1, 4, 3], // 汇聚2 → 交换机4
   [4, 0, 5, 0], // 交换机1 → AP-1(同行水平)
@@ -104,11 +108,22 @@ const FLOW_LINKS = [
   [5, 0, 6, 0], // AP-1 → 智能办公电脑(同行水平)
 ];
 
-// 阶梯折线路径:水平出 → 中点处垂直转 → 水平入(直角,无圆角);同高时退化为直线
+// 阶梯折线路径(圆角弯折):水平出 → 中点处垂直转 → 水平入;同高时退化为直线
+// 圆角仅在拐弯处;线与线相交(垂直穿过)处为直角穿越,无拐弯
 function stepPath(x1, y1, x2, y2) {
+  const dy = Math.abs(y2 - y1);
+  if (dy < 1) return `M ${x1} ${y1} L ${x2} ${y2}`;
   const midX = (x1 + x2) / 2;
-  if (Math.abs(y2 - y1) < 1) return `M ${x1} ${y1} L ${x2} ${y2}`;
-  return `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
+  const r = Math.min(8, Math.abs(x2 - x1) / 2, dy / 2); // 圆角半径,短边自动收缩
+  const sy = y2 > y1 ? 1 : -1;
+  return [
+    `M ${x1} ${y1}`,
+    `L ${midX - r} ${y1}`,
+    `Q ${midX} ${y1} ${midX} ${y1 + sy * r}`,
+    `L ${midX} ${y2 - sy * r}`,
+    `Q ${midX} ${y2} ${midX + r} ${y2}`,
+    `L ${x2} ${y2}`,
+  ].join(" ");
 }
 
 // 拓扑图:HTML 节点(图标 + 文本,无边框) + SVG 连线层(图标中心互连,随容器尺寸重测)
@@ -131,11 +146,13 @@ function FlowMap() {
       };
     };
     const lines = [];
-    FLOW_LINKS.forEach(([c1, n1, c2, n2, straight]) => {
+    FLOW_LINKS.forEach(([c1, n1, c2, n2, straight, color]) => {
       const a = center(`i-${c1}-${n1}`);
       const b = center(`i-${c2}-${n2}`);
-      if (a && b) lines.push({ a, b, straight: !!straight });
+      if (a && b) lines.push({ a, b, straight: !!straight, color });
     });
+    // 覆写色连线(如 #E54545)排到末尾:SVG 按文档序绘制,后画者在上层 → 叠于默认色线之上
+    lines.sort((a, b) => Number(!!a.color) - Number(!!b.color));
     setLinks(lines);
   };
 
@@ -149,7 +166,7 @@ function FlowMap() {
 
   return (
     <div ref={wrapRef} className="cf-flowmap">
-      {/* 连线层:直线 / 阶梯折线 */}
+      {/* 连线层:直线 / 阶梯折线(默认 #36C18D,指定线用内联样式覆写颜色) */}
       <svg className="cf-flowmap-svg">
         {links.map((l, i) => (
           <path
@@ -160,6 +177,7 @@ function FlowMap() {
                 : stepPath(l.a.x, l.a.y, l.b.x, l.b.y)
             }
             className="cf-flowmap-line"
+            style={l.color ? { stroke: l.color } : undefined}
           />
         ))}
       </svg>
@@ -462,6 +480,67 @@ export default function ChangeFlow(props) {
             <Panel title="广域带宽利用率" icon="globe">
               <Canvas />
             </Panel>
+          </div>
+        </section>
+
+        {/* ===== 模块八:广域类异常流分析 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1.3s" }}>
+          <ModuleHead tool="广域类异常流分析" />
+          <div className="cf-module-body">
+            <Panel title="应用流量分布" icon="chart-column">
+              <Canvas />
+            </Panel>
+          </div>
+        </section>
+
+        {/* ===== 模块九:无线优化方案下发 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1.45s" }}>
+          <ModuleHead tool="无线优化方案下发" />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+            <Panel title="数字地图" icon="map-pin" map />
+          </div>
+        </section>
+
+        {/* ===== 模块十:广域优化方案下发 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1.6s" }}>
+          <ModuleHead tool="广域优化方案下发" />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+            <Panel title="数字地图" icon="map-pin" map />
+          </div>
+        </section>
+
+        {/* ===== 模块十一:有线优化方案下发 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1.75s" }}>
+          <ModuleHead tool="有线优化方案下发" />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+            <Panel title="数字地图" icon="map-pin" map />
+          </div>
+        </section>
+
+        {/* ===== 模块十二:iFlow仿真 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "1.9s" }}>
+          <ModuleHead tool="iFlow仿真" />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+          </div>
+        </section>
+
+        {/* ===== 模块十三:结果 ===== */}
+        <section className="cf-module cf-anim" style={{ animationDelay: "2.05s" }}>
+          <ModuleHead tool="结果" plain />
+          <div className="cf-module-body">
+            <Panel title="数字地图" icon="map-pin" map />
+            <div className="cf-panel-row">
+              <Panel title="平均时延趋势" icon="timer">
+                <Canvas />
+              </Panel>
+              <Panel title="平均丢包率趋势" icon="trending-down">
+                <Canvas />
+              </Panel>
+            </div>
           </div>
         </section>
       </main>

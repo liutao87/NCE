@@ -214,10 +214,10 @@
   pointer-events: none;
 }
 
-/* 阶梯折线(直角弯折,无圆角) */
+/* 阶梯折线(拐弯处圆角,相交处直角穿越),默认绿色,个别连线用 stroke 属性覆写 */
 .cf-flowmap-line {
   fill: none;
-  stroke: #5f5f5f;
+  stroke: #36C18D;
   stroke-width: 1.5;
 }
 
