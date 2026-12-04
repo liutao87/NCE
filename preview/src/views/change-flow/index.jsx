@@ -44,9 +44,9 @@ function Canvas() {
 
 // ----- 数字地图卡:自左向右连线拓扑流程图 -----
 // 7 列:专线 → 防火墙 → 核心 → 汇聚 → 接入交换机 → AP → 终端(每列一个图标)
-// top = 节点块中心垂直位置(%);交换机1与交换机2间隔一个交换机档(35% 行无交换机,仅 AP#2):
-// 15%:交换机1/AP-1/智能办公电脑 | 35%:AP#2(交换机1 下联) | 55%:汇聚1/交换机2/AP#3
-// 75%:汇聚2/交换机3/AP#4 | 94%:交换机4/AP#5
+// top = 节点块中心垂直位置(%);防火墙/核心同线(50%),汇聚1/2 对称分居核心上下(40%/60%):
+// 15%:交换机1/AP-1/智能办公电脑 | 27%:AP#2(交换机1 下联空档行) | 40%:汇聚1/交换机2/AP#3
+// 50%:防火墙/核心交换机/Internet | 60%:汇聚2/交换机3/AP#4 | 80%:交换机4/AP#5
 const FLOW_COLUMNS = [
   {
     icon: "globe",
@@ -61,27 +61,27 @@ const FLOW_COLUMNS = [
   {
     icon: "network",
     nodes: [
-      { label: "汇聚交换机1", top: 55 },
-      { label: "汇聚交换机2", top: 75 },
+      { label: "汇聚交换机1", top: 40 },
+      { label: "汇聚交换机2", top: 60 },
     ],
   },
   {
     icon: "network",
     nodes: [
       { label: "交换机1", top: 15 },
-      { label: "交换机2", top: 55 },
-      { label: "交换机3", top: 75 },
-      { label: "交换机4", top: 94 },
+      { label: "交换机2", top: 40 },
+      { label: "交换机3", top: 60 },
+      { label: "交换机4", top: 80 },
     ],
   },
   {
     icon: "wifi",
     nodes: [
       { label: "AP-1", top: 15 },
-      { label: "AP", top: 35 },
-      { label: "AP", top: 55 },
-      { label: "AP", top: 75 },
-      { label: "AP", top: 94 },
+      { label: "AP", top: 27 },
+      { label: "AP", top: 40 },
+      { label: "AP", top: 60 },
+      { label: "AP", top: 80 },
     ],
   },
   { icon: "monitor", nodes: [{ label: "智能办公电脑", top: 15 }] },
