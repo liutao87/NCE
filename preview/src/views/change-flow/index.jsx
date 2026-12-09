@@ -1,4 +1,4 @@
-import { useState, useRef, useLayoutEffect } from "react";
+import { useState, useRef, useLayoutEffect, useId } from "react";
 import { Checkbox, Pagination } from "antd";
 import { Icon } from "../../../assets/shared/icon.jsx";
 import Chart from "../../../assets/shared/chart.jsx";
@@ -22,6 +22,7 @@ function ModuleHead({ tool, plain = false }) {
 
 // 通用结果卡片:标题行(图标 + 标题 + 可选右侧附加内容) + 内容
 // half = 与栅格卡同宽;boxed = 内容区带边框;map = 内容区为点状矩阵地图 + 拓扑流程图;
+// mapBg = 仅点状矩阵背景(不渲染流程图,渲染 children);
 // mapData = 地图拓扑数据变体(默认全量拓扑);noLink = 标题行最右侧不显示 external-link 图标
 function Panel({
   title,
@@ -29,6 +30,7 @@ function Panel({
   half = false,
   boxed = false,
   map = false,
+  mapBg = false,
   mapData,
   titleExtra,
   noLink = false,
@@ -51,7 +53,7 @@ function Panel({
       </div>
       <div
         className={`cf-panel-body ${boxed ? "cf-panel-body--boxed" : ""} ${
-          map ? "cf-panel-body--map" : ""
+          map || mapBg ? "cf-panel-body--map" : ""
         } ${map && !mapData ? "cf-panel-body--map-main" : ""}`}
       >
         {map ? <FlowMap data={mapData} /> : children}
@@ -63,6 +65,294 @@ function Panel({
 // 占位内容区(趋势图等待呈现)
 function Canvas() {
   return <div className="cf-panel-canvas" />;
+}
+
+// Catmull-Rom → 三次贝塞尔:过点平滑曲线
+function smoothPath(pts) {
+  if (pts.length < 2) return "";
+  let d = `M ${pts[0][0].toFixed(2)} ${pts[0][1].toFixed(2)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6;
+    const c1y = p1[1] + (p2[1] - p0[1]) / 6;
+    const c2x = p2[0] - (p3[0] - p1[0]) / 6;
+    const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    d += ` C ${c1x.toFixed(2)} ${c1y.toFixed(2)} ${c2x.toFixed(2)} ${c2y.toFixed(2)} ${p2[0].toFixed(2)} ${p2[1].toFixed(2)}`;
+  }
+  return d;
+}
+
+// 阈值趋势图(SVG 自绘):y 轴刻度/单位 + x 轴时间 + 红色虚线阈值;
+// 曲线按阈值分色(上方红 #E54545,下方 belowColor);areaMode:
+//   "area"      = 面积图:曲线到图底,下方/上方两段渐变填充(广域带宽利用率,蓝/红)
+//   "threshold" = 曲线到虚线区域做淡红渐变,仅阈值上方可见(时延/丢包趋势,下方绿线)
+function ThresholdAreaChart({
+  yUnit,
+  yTicks,
+  xLabels,
+  threshold,
+  points,
+  belowColor,
+  areaMode,
+}) {
+  const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const W = 600;
+  const H = 220;
+  const PL = 44; // y 轴刻度区
+  const PR = 12;
+  const PT = 18; // 顶部预留(单位标签)
+  const PB = 26; // x 轴标签区
+  const plotW = W - PL - PR;
+  const plotH = H - PT - PB;
+  const yMax = Math.max(...yTicks);
+  const yMin = Math.min(...yTicks);
+  const xAt = (i) => PL + (plotW * i) / (points.length - 1);
+  const yAt = (v) => PT + plotH - ((v - yMin) / (yMax - yMin)) * plotH;
+
+  const pts = points.map((v, i) => [xAt(i), yAt(v)]);
+  const line = smoothPath(pts);
+  const yTh = yAt(threshold);
+  const baseY = areaMode === "area" ? PT + plotH : yTh;
+  const last = pts[pts.length - 1];
+  const area = `${line} L ${last[0].toFixed(2)} ${baseY.toFixed(2)} L ${pts[0][0].toFixed(2)} ${baseY.toFixed(2)} Z`;
+
+  return (
+    <svg className="cf-chart" viewBox={`0 0 ${W} ${H}`} role="img">
+      <defs>
+        <clipPath id={`ca-${uid}`}>
+          <rect x={PL} y={PT} width={plotW} height={Math.max(0, yTh - PT)} />
+        </clipPath>
+        <clipPath id={`cb-${uid}`}>
+          <rect
+            x={PL}
+            y={yTh}
+            width={plotW}
+            height={Math.max(0, PT + plotH - yTh)}
+          />
+        </clipPath>
+        <linearGradient id={`ga-${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor="#E54545" stopOpacity="0.28" />
+          <stop offset="100%" stopColor="#E54545" stopOpacity="0.04" />
+        </linearGradient>
+        <linearGradient id={`gb-${uid}`} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={belowColor} stopOpacity="0.22" />
+          <stop offset="100%" stopColor={belowColor} stopOpacity="0.03" />
+        </linearGradient>
+      </defs>
+      {/* 横向网格线 + y 轴刻度 */}
+      {yTicks.map((t) => (
+        <g key={`yt-${t}`}>
+          <line
+            x1={PL}
+            y1={yAt(t)}
+            x2={W - PR}
+            y2={yAt(t)}
+            className="cf-chart-grid"
+          />
+          <text
+            x={PL - 6}
+            y={yAt(t) + 3.5}
+            textAnchor="end"
+            className="cf-chart-tick"
+          >
+            {t}
+          </text>
+        </g>
+      ))}
+      {/* y 轴单位 */}
+      <text x={PL - 6} y={PT - 6} textAnchor="end" className="cf-chart-tick">
+        {yUnit}
+      </text>
+      {/* x 轴时间标签 */}
+      {xLabels.map((lb, i) => (
+        <text
+          key={`xl-${i}`}
+          x={xAt(i)}
+          y={H - 8}
+          textAnchor="middle"
+          className="cf-chart-tick"
+        >
+          {lb}
+        </text>
+      ))}
+      {/* 坐标轴 */}
+      <line x1={PL} y1={PT} x2={PL} y2={PT + plotH} className="cf-chart-axis" />
+      <line
+        x1={PL}
+        y1={PT + plotH}
+        x2={W - PR}
+        y2={PT + plotH}
+        className="cf-chart-axis"
+      />
+      {/* 阈值红色虚线 */}
+      <line
+        x1={PL}
+        y1={yTh}
+        x2={W - PR}
+        y2={yTh}
+        className="cf-chart-threshold"
+      />
+      {/* 面积填充(按模式) */}
+      {areaMode === "area" ? (
+        <g>
+          <path d={area} fill={`url(#gb-${uid})`} clipPath={`url(#cb-${uid})`} />
+          <path d={area} fill={`url(#ga-${uid})`} clipPath={`url(#ca-${uid})`} />
+        </g>
+      ) : (
+        <path d={area} fill={`url(#ga-${uid})`} clipPath={`url(#ca-${uid})`} />
+      )}
+      {/* 曲线:阈值上方红、下方指定色 */}
+      <path
+        d={line}
+        fill="none"
+        stroke="#E54545"
+        strokeWidth="2"
+        clipPath={`url(#ca-${uid})`}
+      />
+      <path
+        d={line}
+        fill="none"
+        stroke={belowColor}
+        strokeWidth="2"
+        clipPath={`url(#cb-${uid})`}
+      />
+    </svg>
+  );
+}
+
+// ----- 应用流量分布(桑基流图:三条链路 → 四类流量带) -----
+const FLOW_DIST_CATS = [
+  { name: "数据类", color: "#4C8DFF" },
+  { name: "企业服装类", color: "#36C18D" },
+  { name: "实时类", color: "#AD66FF" },
+  { name: "其它", color: "#9A9A9A" },
+];
+
+const FLOW_DIST_LINKS = [
+  { name: "internet", cap: "容量500M", rec: "70M", flows: [40, 100, 60, 50] },
+  { name: "MPLS-联通", cap: "容量300M", rec: "60M", flows: [30, 80, 50, 40] },
+  { name: "MPLS-移动", cap: "容量500M", rec: "90M", flows: [50, 120, 70, 60] },
+];
+
+// 应用流量分布:左侧三条链路(y 轴,两行标签)各流出四条分类色流量带,
+// 带末端标注流量值,最右为推荐值,底部四色图例(x 轴位置)
+function FlowDistChart() {
+  const links = FLOW_DIST_LINKS;
+  const cats = FLOW_DIST_CATS;
+  const W = 600;
+  const H = 260;
+  const PT = 14;
+  const PB = 10;
+  const plotH = H - PT - PB;
+  const ROW_GAP = 28; // 行间距
+  const RIBBON_GAP = 2; // 同行流量带间隙
+  const totals = links.map((l) => l.flows.reduce((a, b) => a + b, 0));
+  const grand = totals.reduce((a, b) => a + b, 0);
+  const scale =
+    (plotH -
+      (links.length - 1) * ROW_GAP -
+      links.length * (cats.length - 1) * RIBBON_GAP) /
+    grand;
+
+  const LX = 118; // 左节点条 x
+  const BAR_W = 8;
+  const RX = 480; // 流量带右端
+
+  let y = PT;
+  const rows = links.map((l, j) => {
+    const node = {
+      y,
+      h: totals[j] * scale + (cats.length - 1) * RIBBON_GAP,
+    };
+    y += node.h + ROW_GAP;
+    return node;
+  });
+
+  return (
+    <div className="cf-flowdist">
+      <div className="cf-flowdist-head">
+        <div className="cf-flowdist-period">
+          <span>2021/06/30-2021/07/30</span>
+          <span>现状</span>
+        </div>
+        <span className="cf-flowdist-rec-title">推荐</span>
+      </div>
+      <svg className="cf-sankey" viewBox={`0 0 ${W} ${H}`} role="img">
+        {links.map((l, j) => {
+          const node = rows[j];
+          const x1 = LX + BAR_W;
+          let py = node.y;
+          return (
+            <g key={`row-${j}`}>
+              {/* 左节点条 + 两行标签 */}
+              <rect
+                x={LX}
+                y={node.y}
+                width={BAR_W}
+                height={node.h}
+                rx="2"
+                fill="#9A9A9A"
+              />
+              <text
+                x={LX - 8}
+                y={node.y + node.h / 2 - 2}
+                textAnchor="end"
+                className="cf-sankey-label"
+              >
+                {l.name}
+              </text>
+              <text
+                x={LX - 8}
+                y={node.y + node.h / 2 + 10}
+                textAnchor="end"
+                className="cf-sankey-sub"
+              >
+                {l.cap}
+              </text>
+              {/* 四条分类色流量带 + 末端值 */}
+              {cats.map((c, ci) => {
+                const v = l.flows[ci];
+                const th = v * scale;
+                const d = `M ${x1} ${py.toFixed(2)} L ${RX} ${py.toFixed(2)} L ${RX} ${(
+                  py + th
+                ).toFixed(2)} L ${x1} ${(py + th).toFixed(2)} Z`;
+                const el = (
+                  <g key={`rib-${j}-${ci}`}>
+                    <path d={d} fill={c.color} opacity="0.4">
+                      <title>{`${l.name} ${c.name} ${v}M`}</title>
+                    </path>
+                    <text
+                      x={RX + 6}
+                      y={(py + th / 2 + 3).toFixed(2)}
+                      className="cf-sankey-value"
+                    >
+                      {v}M
+                    </text>
+                  </g>
+                );
+                py += th + RIBBON_GAP;
+                return el;
+              })}
+            </g>
+          );
+        })}
+      </svg>
+      <div className="cf-flowdist-legend">
+        {cats.map((c) => (
+          <span className="cf-flowdist-legend-item" key={c.name}>
+            <span
+              className="cf-flowdist-legend-dot"
+              style={{ background: c.color }}
+            />
+            {c.name}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 // ----- 趋势面积图(平均丢包率 / 平均时延) -----
@@ -412,15 +702,420 @@ const PATH_FLOW_LINKS = [
   [6, 0, 7, 0, false, "#E54545"], // AP-1 → 智能办公电脑(红色)
 ];
 
-const PATH_FLOW = { columns: PATH_FLOW_COLUMNS, links: PATH_FLOW_LINKS };
+// 勾选徽章(纯叠加,不改连线):第 5 位 anchor —
+//   "src-right" = 源节点图标右侧一点,连线上方
+//   "dst-left"  = 目标节点图标左侧一点,连线上方
+//   "mid"       = 两节点中间,连线上方
+const PATH_FLOW_BADGES = [
+  [0, 0, 1, 0, "src-right"], // 边缘计算中心 → 移动专线(源右侧,线上方)
+  [1, 0, 2, 0, "dst-left"], // 移动专线 → 防火墙(防火墙左侧,线上方)
+  [2, 0, 3, 0, "mid"], // 防火墙 → 核心交换机(两节点中间,线上方)
+  [3, 0, 4, 1, "src-right"], // 核心交换机 → 汇聚交换机2(核心右侧,线上方)
+  [4, 1, 5, 0, "dst-left"], // 汇聚交换机2 → 交换机1(交换机1左侧,线上方)
+  [5, 0, 6, 0, "dst-left"], // 交换机1 → AP-1(AP-1左侧,线上方)
+  [6, 0, 7, 0, "mid"], // AP-1 → 智能办公电脑(两节点中间,线上方)
+];
 
-// 阶梯折线路径(圆角弯折):水平出 → 中点处垂直转 → 水平入;同高时退化为直线
+// 丢包/时延信息卡内容(color 省略时为默认绿 #36C18D)
+const RATE_ROWS = (color) => [
+  { label: "丢包率", value: "20%", color },
+  { label: "时延", value: "30 ms", color },
+];
+
+// 丢包/时延信息卡(应用质量定界模块):side —
+//   "left"/"right" = 锚点节点图标左/右侧;"mid" = 两节点中间
+// below = true 时卡片在连线下方(倒三角朝上);dx = 水平偏移加量(避让其他叠加元素)
+const PATH_FLOW_INFO_CARDS = [
+  { a: [2, 0], b: null, side: "left", rows: RATE_ROWS("#E7434A") }, // 防火墙左侧中间(红色值)
+  { a: [2, 0], b: [3, 0], side: "mid", below: true, rows: RATE_ROWS() }, // 防火墙右侧(线下方,三角朝上)
+  { a: [3, 0], b: null, side: "right", rows: RATE_ROWS() }, // 核心交换机右侧一点
+  { a: [5, 0], b: null, side: "left", rows: RATE_ROWS() }, // 交换机1左侧一点
+  { a: [5, 0], b: [6, 0], side: "mid", below: true, rows: RATE_ROWS() }, // 交换机1右侧(线下方,三角朝上)
+  { a: [6, 0], b: [7, 0], side: "mid", rows: RATE_ROWS("#E7434A") }, // AP-1右侧(红色值)
+];
+
+// 纯拓扑变体(无任何叠加卡):无线异常流量分析等模块使用
+const PATH_FLOW_PLAIN = {
+  columns: PATH_FLOW_COLUMNS,
+  links: PATH_FLOW_LINKS,
+};
+
+// 无线异常流量分析变体:AP-1 额外下联「王博的电脑」
+// (第 8 列在智能办公电脑下方 41% 行新增节点,连线红色 #E7434A,节点上方带水滴提示卡);
+// 汇聚交换机2 → 交换机1 连线弯折点向源端偏移(-36px),进入交换机1的水平段更长
+const WLAN_FLOW_COLUMNS = PATH_FLOW_COLUMNS.map((col, ci) =>
+  ci === 7
+    ? {
+        ...col,
+        nodes: [
+          ...col.nodes,
+          {
+            label: "王博的电脑",
+            top: 41,
+            tip: { icon: "droplet", iconColor: "#E7434A", text: "上行流量 100m/s" },
+          },
+        ],
+      }
+    : col
+);
+const WLAN_FLOW_LINKS = PATH_FLOW_LINKS.map((l) =>
+  l[0] === 4 && l[1] === 1 && l[2] === 5 && l[3] === 0
+    ? [4, 1, 5, 0, false, "#E54545", false, -36]
+    : l
+).concat([[6, 0, 7, 1, false, "#E7434A"]]);
+const PATH_FLOW_WLAN = {
+  columns: WLAN_FLOW_COLUMNS,
+  links: WLAN_FLOW_LINKS,
+};
+
+// 基础变体(带丢包/时延信息卡,无勾选徽章):应用质量定界模块使用
+const PATH_FLOW_BASE = {
+  columns: PATH_FLOW_COLUMNS,
+  links: PATH_FLOW_LINKS,
+  infos: PATH_FLOW_INFO_CARDS,
+};
+
+// 带勾选徽章的变体:查询路径信息等模块使用
+const PATH_FLOW = {
+  columns: PATH_FLOW_COLUMNS,
+  links: PATH_FLOW_LINKS,
+  badges: PATH_FLOW_BADGES,
+};
+
+// 广域优化方案下发变体工厂:8 列拓扑 + 防火墙上方策略 tip(无徽章/信息卡)
+const WAN_OPT_TIP_COLUMNS = (tip) =>
+  PATH_FLOW_COLUMNS.map((col, ci) =>
+    ci === 2
+      ? { ...col, nodes: col.nodes.map((n, ni) => (ni === 0 ? { ...n, tip } : n)) }
+      : col
+  );
+// 第一个数字地图:广域选路策略与大流量抑制策略(蓝色 route 图标)
+const WAN_OPT_FLOW_A = {
+  columns: WAN_OPT_TIP_COLUMNS({
+    icon: "route",
+    iconColor: "#2070F3",
+    text: "广域选路策略与大流量抑制策略",
+  }),
+  links: PATH_FLOW_LINKS,
+};
+// 第二个数字地图:策略已下发(绿色 circle-check-big 图标)
+const WAN_OPT_FLOW_B = {
+  columns: WAN_OPT_TIP_COLUMNS({
+    icon: "circle-check-big",
+    iconColor: "#36C18D",
+    text: "策略已下发",
+  }),
+  links: PATH_FLOW_LINKS,
+};
+
+// 有线优化方案下发变体:8 列拓扑(无徽章)
+// 第一个数字地图:交换机1 上方 tip(蓝色 arrow-left-right,切换备用链路)
+const WIRE_OPT_FLOW_A = {
+  columns: PATH_FLOW_COLUMNS.map((col, ci) =>
+    ci === 5
+      ? {
+          ...col,
+          nodes: col.nodes.map((n, ni) =>
+            ni === 0
+              ? {
+                  ...n,
+                  tip: {
+                    icon: "arrow-left-right",
+                    iconColor: "#2070F3",
+                    text: "切换备用链路",
+                  },
+                }
+              : n
+          ),
+        }
+      : col
+  ),
+  links: PATH_FLOW_LINKS,
+};
+// 第二个数字地图:汇聚交换机2 → 交换机1 连线中间 tip(绿色 check,业务正常,略上移)
+const WIRE_OPT_FLOW_B = {
+  columns: PATH_FLOW_COLUMNS,
+  links: PATH_FLOW_LINKS,
+  tips: [
+    {
+      link: [4, 1, 5, 0],
+      icon: "check",
+      iconColor: "#36C18D",
+      text: "业务正常",
+      dy: -20,
+    },
+  ],
+};
+
+// 收光/发光功率信息卡内容(值白色)
+const POWER_ROWS = [
+  { label: "收光功率", value: "-7.93 dBm", color: "#FFFFFF" },
+  { label: "发光功率", value: "-5.90 dBm", color: "#FFFFFF" },
+];
+
+// 有线类问题排障变体:收光/发光功率信息卡 + AP-1 上方空口利用率 tip + 线中光线损伤 tip
+// (无勾选徽章;汇聚2 右侧卡右移 40px,倒三角居中;交换机1 左侧卡较标准位略左移)
+const WIRED_INFO_CARDS = [
+  { a: [5, 0], b: null, side: "left", dx: -20, rows: POWER_ROWS }, // 交换机1左侧(略左)
+  { a: [4, 1], b: null, side: "right", dx: 40, rows: POWER_ROWS }, // 汇聚交换机2右侧(三角居中)
+];
+
+// AP-1 节点上方 tip(白色 wifi 图标,略右移)
+const WIRED_FLOW_COLUMNS = PATH_FLOW_COLUMNS.map((col, ci) =>
+  ci === 6
+    ? {
+        ...col,
+        nodes: col.nodes.map((n, ni) =>
+          ni === 0
+            ? {
+                ...n,
+                tip: {
+                  icon: "wifi",
+                  iconColor: "#FFFFFF",
+                  text: "空口利用率 95%",
+                  dx: 40,
+                },
+              }
+            : n
+        ),
+      }
+    : col
+);
+
+// 连线中点 tip:汇聚交换机2 → 交换机1 连线中间(红色 zap 图标,略上移)
+const WIRED_LINE_TIPS = [
+  { link: [4, 1, 5, 0], icon: "zap", iconColor: "#E7434A", text: "光线损伤", dy: -20 },
+];
+const PATH_FLOW_WIRED = {
+  columns: WIRED_FLOW_COLUMNS,
+  links: PATH_FLOW_LINKS,
+  infos: WIRED_INFO_CARDS,
+  tips: WIRED_LINE_TIPS,
+};
+
+// ----- AP 故障查询:AP 卡片网格(内容驱动宽度,显式行布局) -----
+// 行结构:第一行(AP-1~6) → 4rem → 中间卡(AP-14,第五列) → 4rem → 第二行(AP-7~12)
+const AP_CARD_NAMES = [
+  "AP-1", "AP-2", "AP-3", "AP-4", "AP-5", "AP-6",
+  "AP-7", "AP-8", "AP-9", "AP-10", "AP-11", "AP-12",
+];
+
+// 射线附近的信号圆点:随机极坐标散布(不在射线上;较远、较疏散;
+// 模块级一次性生成,避免重渲染跳动)
+const RADIATE_DOTS = Array.from({ length: 40 }, () => {
+  const ang = Math.random() * Math.PI * 2;
+  const r = 45 + Math.random() * 55; // 圆缘外 ~2.8-6rem,疏散分布
+  return {
+    x: +(Math.cos(ang) * r).toFixed(2),
+    y: +(Math.sin(ang) * r).toFixed(2),
+  };
+});
+
+// AP 卡片:上部利用率 chip + 下部绿色信号圆与 AP 名称
+// topAt = 显示 chip 的卡片名列表;未列出者 chip 不可见但保留占位
+// (visibility: hidden — 布局高度一致,cf-apcard-bottom 全部对齐)
+// topCfg = chip 内容覆写 { icon, color, text }(默认 wifi/白/空口利用率 20%)
+// overlay = chip 绝对定位于 bottom 节点上方(卡片流式高度仅含 bottom)
+// extras = 额外卡片 [{ name, gridRow, gridColumn, radiate, cfg, tone }](模块特定扩展位)
+// circleColor = 信号圆背景色覆写(整网格,默认 CSS 绿色 #36C18D)
+function ApCardGrid({
+  topAt,
+  topCfg,
+  overlay = false,
+  extras = [],
+  circleColor,
+}) {
+  const cfg = topCfg || {
+    icon: "wifi",
+    color: "#FFFFFF",
+    text: "空口利用率 20%",
+  };
+  const renderCard = (name, style, radiate = false, cardCfg, tone) => {
+    const c = cardCfg || cfg;
+    const showTop = !topAt || topAt.includes(name) || !!cardCfg;
+    // 发射射线色调:默认红色;tone = { circle, dotOuter, dotInner } 覆写
+    const dotOuter = (tone && tone.dotOuter) || "rgba(231, 67, 74, 0.2)";
+    const dotInner = (tone && tone.dotInner) || "rgb(231, 67, 74)";
+    // 发射射线:32 条 1px 线条,自圆缘(r0=20)无间距向外渐隐(超出 viewBox 部分由 overflow 可见)
+    const radiateSvg = radiate ? (
+      <svg
+        className="cf-apcard-radiate"
+        viewBox="-100 -100 200 200"
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient
+            id="cf-apcard-radiate-grad"
+            gradientUnits="userSpaceOnUse"
+            cx="0"
+            cy="0"
+            r="160"
+          >
+            <stop offset="0%" stopColor="rgba(255, 255, 255, 0.5)" />
+            <stop offset="100%" stopColor="rgba(255, 255, 255, 0)" />
+          </radialGradient>
+        </defs>
+        <g
+          stroke="url(#cf-apcard-radiate-grad)"
+          strokeWidth="1"
+          strokeLinecap="butt"
+        >
+          {Array.from({ length: 32 }, (_, k) => {
+            const ang = (k * Math.PI * 2) / 32;
+            return (
+              <line
+                key={k}
+                x1={(Math.cos(ang) * 20).toFixed(2)}
+                y1={(Math.sin(ang) * 20).toFixed(2)}
+                x2={(Math.cos(ang) * 160).toFixed(2)}
+                y2={(Math.sin(ang) * 160).toFixed(2)}
+              />
+            );
+          })}
+        </g>
+        {/* 信号圆点(随机散布于卡片底部附近):外圆 1.25rem(rgba 231,67,74,0.2) + 内圆 0.75rem(rgb 231,67,74) */}
+        <g>
+          {RADIATE_DOTS.map((d, i) => (
+            <g key={`dot-${i}`}>
+              <circle cx={d.x} cy={d.y} r="10" fill={dotOuter} />
+              <circle cx={d.x} cy={d.y} r="6" fill={dotInner} />
+            </g>
+          ))}
+        </g>
+      </svg>
+    ) : null;
+    return (
+      <div
+        className={`cf-apcard ${radiate ? "cf-apcard--radiate" : ""}`}
+        key={name}
+        style={style}
+      >
+        {showTop || !overlay ? (
+          <div
+            className={`cf-apcard-top ${
+              c.loading ? "cf-apcard-top--loading" : ""
+            }`}
+            style={!showTop ? { visibility: "hidden" } : undefined}
+          >
+            {c.loading ? (
+              <Icon name="loader-circle" size="1.25rem" color="#FFFFFF" />
+            ) : (
+              <>
+                <Icon name={c.icon} size="0.875rem" color={c.color} />
+                <span className="cf-apcard-top-text">{c.text}</span>
+                {c.mid ? (
+                  <>
+                    <Icon
+                      name={c.mid.icon}
+                      size="0.875rem"
+                      color={c.color}
+                    />
+                    <span className="cf-apcard-top-text">{c.text2}</span>
+                  </>
+                ) : null}
+              </>
+            )}
+          </div>
+        ) : null}
+        <div className="cf-apcard-bottom">
+          <span
+            className="cf-apcard-circle"
+            style={
+              (tone && tone.circle) || circleColor
+                ? { background: (tone && tone.circle) || circleColor }
+                : undefined
+            }
+          >
+            {radiateSvg}
+            <Icon name="signal" size="1.25rem" color="#FFFFFF" />
+          </span>
+          <span className="cf-apcard-name">{name}</span>
+        </div>
+        {radiate ? (
+          <>
+            {/* 左上角:图片头像 + 名称(tone.avTl 覆写);tone.form 时上方悬浮表单卡 */}
+            <div className="cf-apcard-avatar cf-apcard-avatar--tl">
+              {tone && tone.form ? (
+                <div className="cf-apcard-form">
+                  <div className="cf-apcard-form-row">
+                    <span className="cf-apcard-form-label">用户MAC</span>
+                    <span className="cf-apcard-form-value">
+                      A1:B2:C3:D4:E5:F6
+                    </span>
+                  </div>
+                  <div className="cf-apcard-form-row">
+                    <span className="cf-apcard-form-label">时延</span>
+                    <span className="cf-apcard-form-value">10ms</span>
+                  </div>
+                  <div className="cf-apcard-form-row">
+                    <span className="cf-apcard-form-label">丢包</span>
+                    <span className="cf-apcard-form-value">0.1%</span>
+                  </div>
+                </div>
+              ) : null}
+              <img
+                className="cf-apcard-avatar-img"
+                src="./assets/uploads/user.png"
+                alt=""
+              />
+              <span className="cf-apcard-avatar-name">
+                {(tone && tone.avTl) || "智能VR终端"}
+              </span>
+            </div>
+            {/* 右下:图片头像 + 名称(tone.avBr 覆写) */}
+            <div className="cf-apcard-avatar">
+              <img
+                className="cf-apcard-avatar-img"
+                src="./assets/uploads/user.png"
+                alt=""
+              />
+              <span className="cf-apcard-avatar-name">
+                {(tone && tone.avBr) || "王博的电脑"}
+              </span>
+            </div>
+          </>
+        ) : null}
+      </div>
+    );
+  };
+  return (
+    <div
+      className={`cf-apcards ${overlay ? "cf-apcards--overlay" : ""}`}
+    >
+      {/* 第一行:AP-1 ~ AP-6 */}
+      {AP_CARD_NAMES.slice(0, 6).map((n, i) =>
+        renderCard(n, { gridRow: 1, gridColumn: i + 1 })
+      )}
+      {/* 中间卡:第一行与第二行之间,第五列,上下间距 4rem(由 row-gap 提供) */}
+      {renderCard("AP-14", { gridRow: 2, gridColumn: 5 })}
+      {/* 第二行:AP-7 ~ AP-12 */}
+      {AP_CARD_NAMES.slice(6, 12).map((n, i) =>
+        renderCard(n, { gridRow: 3, gridColumn: i + 1 })
+      )}
+      {/* 额外卡片:模块特定扩展位(显式行列;radiate = 四周发散射线;
+         cfg = 独立 chip 配置;tone = 射线色调覆写 { circle, dotOuter, dotInner }) */}
+      {extras.map((ex) =>
+        renderCard(
+          ex.name,
+          { gridRow: ex.gridRow, gridColumn: ex.gridColumn },
+          !!ex.radiate,
+          ex.cfg,
+          ex.tone
+        )
+      )}
+    </div>
+  );
+}
+
+// 阶梯折线路径(圆角弯折):水平出 → 垂直转 → 水平入;同高时退化为直线
 // 圆角仅在拐弯处;线与线相交(垂直穿过)处为直角穿越,无拐弯
-function stepPath(x1, y1, x2, y2) {
+// bend = 弯折竖线自中点的横向偏移(负值向源端偏移,进入目标端的水平段更长)
+function stepPath(x1, y1, x2, y2, bend = 0) {
   const dy = Math.abs(y2 - y1);
   if (dy < 1) return `M ${x1} ${y1} L ${x2} ${y2}`;
-  const midX = (x1 + x2) / 2;
-  const r = Math.min(8, Math.abs(x2 - x1) / 2, dy / 2); // 圆角半径,短边自动收缩
+  let midX = (x1 + x2) / 2 + bend;
+  midX = Math.min(Math.max(midX, x1 + 8), x2 - 8); // 防窄容器越界
+  const r = Math.min(8, Math.abs(x2 - midX) / 2, dy / 2); // 圆角半径,短边自动收缩
   const sy = y2 > y1 ? 1 : -1;
   return [
     `M ${x1} ${y1}`,
@@ -440,6 +1135,9 @@ function FlowMap({ data }) {
   const wrapRef = useRef(null);
   const iconRefs = useRef({});
   const [links, setLinks] = useState([]);
+  const [badges, setBadges] = useState([]);
+  const [infos, setInfos] = useState([]);
+  const [tips, setTips] = useState([]);
 
   const measure = () => {
     const wrap = wrapRef.current;
@@ -455,14 +1153,71 @@ function FlowMap({ data }) {
       };
     };
     const lines = [];
-    linkDefs.forEach(([c1, n1, c2, n2, straight, color, dim]) => {
+    linkDefs.forEach(([c1, n1, c2, n2, straight, color, dim, bend]) => {
       const a = center(`i-${c1}-${n1}`);
       const b = center(`i-${c2}-${n2}`);
-      if (a && b) lines.push({ a, b, straight: !!straight, color, dim: !!dim });
+      if (a && b)
+        lines.push({ a, b, straight: !!straight, color, dim: !!dim, bend: bend || 0 });
     });
     // 覆写色连线(如 #E54545)排到末尾:SVG 按文档序绘制,后画者在上层 → 叠于默认色线之上
     lines.sort((a, b) => Number(!!a.color) - Number(!!b.color));
     setLinks(lines);
+    // 勾选徽章(纯叠加,不影响连线):anchor 指定节点侧(源右/目标左),
+    // 均上浮 24px — 卡片底部略高于连接线(线上方一点)
+    setBadges(
+      (data && data.badges ? data.badges : [])
+        .map(([c1, n1, c2, n2, anchor]) => {
+          const a = center(`i-${c1}-${n1}`);
+          const b = center(`i-${c2}-${n2}`);
+          if (!a || !b) return null;
+          if (anchor === "src-right") return { x: a.x + 32, y: a.y - 24 };
+          if (anchor === "dst-left") return { x: b.x - 32, y: b.y - 24 };
+          if (anchor === "mid") return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 - 24 };
+          return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        })
+        .filter(Boolean)
+    );
+    // 信息卡:side 指定锚点(节点左/右侧或两节点中间),dx 为水平偏移加量;
+    // 默认卡底距连接线 12px(线上方),below=true 时卡顶距线 12px(线下方,三角朝上)
+    setInfos(
+      (data && data.infos ? data.infos : [])
+        .map((it) => {
+          const a = center(`i-${it.a[0]}-${it.a[1]}`);
+          const b = it.b ? center(`i-${it.b[0]}-${it.b[1]}`) : null;
+          if (!a || (it.b && !b)) return null;
+          const below = !!it.below;
+          const dx = it.dx || 0;
+          let x;
+          if (it.side === "left") x = a.x - 32 + dx;
+          else if (it.side === "right") x = a.x + 32 + dx;
+          else x = (a.x + b.x) / 2 + dx;
+          return {
+            x,
+            y: below ? a.y + 12 : a.y - 12,
+            below,
+            arrow: it.arrow,
+            rows: it.rows || [],
+          };
+        })
+        .filter((p) => p && p.rows.length)
+    );
+    // 连线中点 tip(图标 + 文本):锚定指定连线的图标中点
+    setTips(
+      (data && data.tips ? data.tips : [])
+        .map((t) => {
+          const a = center(`i-${t.link[0]}-${t.link[1]}`);
+          const b = center(`i-${t.link[2]}-${t.link[3]}`);
+          if (!a || !b) return null;
+          return {
+            x: (a.x + b.x) / 2,
+            y: (a.y + b.y) / 2 + (t.dy || 0), // dy = 纵向偏移(负值上移)
+            icon: t.icon,
+            iconColor: t.iconColor,
+            text: t.text,
+          };
+        })
+        .filter(Boolean)
+    );
   };
 
   useLayoutEffect(() => {
@@ -483,7 +1238,7 @@ function FlowMap({ data }) {
             d={
               l.straight
                 ? `M ${l.a.x} ${l.a.y} L ${l.b.x} ${l.b.y}`
-                : stepPath(l.a.x, l.a.y, l.b.x, l.b.y)
+                : stepPath(l.a.x, l.a.y, l.b.x, l.b.y, l.bend)
             }
             className="cf-flowmap-line"
             style={
@@ -497,6 +1252,37 @@ function FlowMap({ data }) {
           />
         ))}
       </svg>
+      {/* 勾选徽章叠加层:指定连接中点(不改原流程图) */}
+      {badges.length ? (
+        <div className="cf-flowmap-badges">
+          {badges.map((b, i) => (
+            <div
+              key={`bg-${i}`}
+              className="cf-flowmap-badge"
+              style={{ left: `${b.x}px`, top: `${b.y}px` }}
+            >
+              <span className="cf-flowmap-badge-circle">
+                <Icon name="check" size="0.5rem" color="#FFFFFF" />
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      {/* 连线中点 tip 叠加层:图标 + 文本,居中于连线中点 */}
+      {tips.length ? (
+        <div className="cf-flowmap-tips">
+          {tips.map((t, i) => (
+            <div
+              key={`tp-${i}`}
+              className="cf-flowmap-tip cf-flowmap-tip--anchor"
+              style={{ left: `${t.x}px`, top: `${t.y}px` }}
+            >
+              <Icon name={t.icon} size="0.875rem" color={t.iconColor} />
+              <span className="cf-flowmap-tip-text">{t.text}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {/* 节点层:列数由数据决定,节点按 top% 绝对定位,图标在上、文本在下,无边框 */}
       <div className="cf-flowmap-cols">
         {columns.map((col, ci) => (
@@ -533,6 +1319,15 @@ function FlowMap({ data }) {
                 key={ni}
                 style={{ top: `${n.top}%` }}
               >
+                {n.tip ? (
+                  <div
+                    className="cf-flowmap-tip"
+                    style={n.tip.dx ? { marginLeft: `${n.tip.dx}px` } : undefined}
+                  >
+                    <Icon name={n.tip.icon} size="0.875rem" color={n.tip.iconColor} />
+                    <span className="cf-flowmap-tip-text">{n.tip.text}</span>
+                  </div>
+                ) : null}
                 <span
                   ref={(el) => {
                     iconRefs.current[`i-${ci}-${ni}`] = el;
@@ -547,6 +1342,33 @@ function FlowMap({ data }) {
           </div>
         ))}
       </div>
+      {/* 信息卡叠加层:线上方(三角朝下)/线下方(三角朝上) */}
+      {infos.length ? (
+        <div className="cf-flowmap-infos">
+          {infos.map((p, i) => (
+            <div
+              key={`if-${i}`}
+              className={`cf-flowmap-info ${
+                p.below ? "cf-flowmap-info--below" : ""
+              } ${p.arrow === "right" ? "cf-flowmap-info--arrow-right" : ""}`}
+              style={{ left: `${p.x}px`, top: `${p.y}px` }}
+            >
+              {p.rows.map((r, j) => (
+                <div className="cf-flowmap-info-row" key={`r-${j}`}>
+                  <span className="cf-flowmap-info-label">{r.label}</span>
+                  <span
+                    className="cf-flowmap-info-val"
+                    style={r.color ? { color: r.color } : undefined}
+                  >
+                    {r.value}
+                  </span>
+                </div>
+              ))}
+              <span className="cf-flowmap-info-arrow" />
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -794,7 +1616,7 @@ export default function ChangeFlow(props) {
         <section className="cf-module cf-anim" style={{ animationDelay: "0.55s" }}>
           <ModuleHead tool="应用质量定界" />
           <div className="cf-module-body">
-            <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW} />
+            <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW_BASE} />
             <div className="cf-panel-row">
               <Panel title="平均丢包率趋势" icon="trending-down">
                 <TrendChart option={LOSS_TREND_OPTION} />
@@ -810,7 +1632,14 @@ export default function ChangeFlow(props) {
         <section className="cf-module cf-anim" style={{ animationDelay: "0.7s" }}>
           <ModuleHead tool="AP故障查询" />
           <div className="cf-module-body">
-            <Panel title="数字地图" icon="map-pin" map />
+            <Panel title="数字地图" icon="map-pin" mapBg>
+              <ApCardGrid
+                overlay
+                extras={[
+                  { name: "AP-16", gridRow: 2, gridColumn: 2, radiate: true },
+                ]}
+              />
+            </Panel>
           </div>
         </section>
 
@@ -818,7 +1647,7 @@ export default function ChangeFlow(props) {
         <section className="cf-module cf-anim" style={{ animationDelay: "0.85s" }}>
           <ModuleHead tool="无线异常流量分析" />
           <div className="cf-module-body">
-            <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW} />
+            <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW_WLAN} />
           </div>
         </section>
 
@@ -826,7 +1655,7 @@ export default function ChangeFlow(props) {
         <section className="cf-module cf-anim" style={{ animationDelay: "1s" }}>
           <ModuleHead tool="有线类问题排障" />
           <div className="cf-module-body">
-            <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW} />
+            <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW_WIRED} />
             <div className="cf-panel-grid">
               <Panel title="交换机1接口10GE1/0/5的发光功率趋势" icon="plug" noLink>
                 <TrendChart option={OPTICAL_POWER_TREND_OPTION} />
@@ -848,8 +1677,16 @@ export default function ChangeFlow(props) {
         <section className="cf-module cf-anim" style={{ animationDelay: "1.15s" }}>
           <ModuleHead tool="广域类问题排障" />
           <div className="cf-module-body">
-            <Panel title="广域带宽利用率" icon="globe" noLink>
-              <Canvas />
+            <Panel title="广域带宽利用率" icon="globe" half noLink>
+              <ThresholdAreaChart
+                yUnit="dBm"
+                yTicks={[0, 20, 40, 60, 80, 100]}
+                xLabels={["10:00", "10:01", "10:02", "10:03", "10:04", "10:05"]}
+                threshold={60}
+                points={[4, 20, 45, 70, 88, 100]}
+                belowColor="#4C8DFF"
+                areaMode="area"
+              />
             </Panel>
           </div>
         </section>
@@ -859,7 +1696,7 @@ export default function ChangeFlow(props) {
           <ModuleHead tool="广域类异常流分析" />
           <div className="cf-module-body">
             <Panel title="应用流量分布" icon="chart-column">
-              <Canvas />
+              <FlowDistChart />
             </Panel>
           </div>
         </section>
@@ -868,8 +1705,63 @@ export default function ChangeFlow(props) {
         <section className="cf-module cf-anim" style={{ animationDelay: "1.45s" }}>
           <ModuleHead tool="无线优化方案下发" />
           <div className="cf-module-body">
-            <Panel title="数字地图" icon="map-pin" map />
-            <Panel title="数字地图" icon="map-pin" map />
+            <Panel title="数字地图" icon="map-pin" mapBg>
+              <ApCardGrid
+                overlay
+                topAt={["AP-2", "AP-3"]}
+                topCfg={{
+                  icon: "radio",
+                  color: "#2070F3",
+                  text: "射频 10dBm",
+                  mid: { icon: "arrow-right" },
+                  text2: "18dBm",
+                }}
+                extras={[
+                  {
+                    name: "AP-16",
+                    gridRow: 2,
+                    gridColumn: 2,
+                    radiate: true,
+                    cfg: {
+                      icon: "radio",
+                      color: "#2070F3",
+                      text: "射频 19dBm",
+                      mid: { icon: "arrow-right" },
+                      text2: "15dBm",
+                    },
+                  },
+                ]}
+              />
+            </Panel>
+            <Panel title="数字地图" icon="map-pin" mapBg>
+              <ApCardGrid
+                overlay
+                topAt={["AP-2", "AP-3"]}
+                topCfg={{
+                  icon: "radio",
+                  color: "#36C18D",
+                  text: "射频 10dBm",
+                }}
+                extras={[
+                  {
+                    name: "AP-16",
+                    gridRow: 2,
+                    gridColumn: 2,
+                    radiate: true,
+                    cfg: {
+                      icon: "radio",
+                      color: "#36C18D",
+                      text: "射频 15dBm",
+                    },
+                    tone: {
+                      circle: "#36C18D",
+                      dotOuter: "rgba(54, 193, 141, 0.2)",
+                      dotInner: "#36C18D",
+                    },
+                  },
+                ]}
+              />
+            </Panel>
           </div>
         </section>
 
@@ -877,8 +1769,8 @@ export default function ChangeFlow(props) {
         <section className="cf-module cf-anim" style={{ animationDelay: "1.6s" }}>
           <ModuleHead tool="广域优化方案下发" />
           <div className="cf-module-body">
-            <Panel title="数字地图" icon="map-pin" map />
-            <Panel title="数字地图" icon="map-pin" map />
+            <Panel title="数字地图" icon="map-pin" map mapData={WAN_OPT_FLOW_A} />
+            <Panel title="数字地图" icon="map-pin" map mapData={WAN_OPT_FLOW_B} />
           </div>
         </section>
 
@@ -886,8 +1778,8 @@ export default function ChangeFlow(props) {
         <section className="cf-module cf-anim" style={{ animationDelay: "1.75s" }}>
           <ModuleHead tool="有线优化方案下发" />
           <div className="cf-module-body">
-            <Panel title="数字地图" icon="map-pin" map />
-            <Panel title="数字地图" icon="map-pin" map />
+            <Panel title="数字地图" icon="map-pin" map mapData={WIRE_OPT_FLOW_A} />
+            <Panel title="数字地图" icon="map-pin" map mapData={WIRE_OPT_FLOW_B} />
           </div>
         </section>
 
@@ -895,7 +1787,14 @@ export default function ChangeFlow(props) {
         <section className="cf-module cf-anim" style={{ animationDelay: "1.9s" }}>
           <ModuleHead tool="iFlow仿真" />
           <div className="cf-module-body">
-            <Panel title="数字地图" icon="map-pin" map />
+            <Panel title="数字地图" icon="map-pin" mapBg>
+              <ApCardGrid
+                overlay
+                circleColor="#939393"
+                topCfg={{ loading: true }}
+                extras={[{ name: "AP-16", gridRow: 2, gridColumn: 2 }]}
+              />
+            </Panel>
           </div>
         </section>
 
@@ -903,13 +1802,49 @@ export default function ChangeFlow(props) {
         <section className="cf-module cf-anim" style={{ animationDelay: "2.05s" }}>
           <ModuleHead tool="结果" plain />
           <div className="cf-module-body">
-            <Panel title="数字地图" icon="map-pin" map />
+            <Panel title="数字地图" icon="map-pin" mapBg>
+              <ApCardGrid
+                overlay
+                topAt={[]}
+                extras={[
+                  {
+                    name: "AP-16",
+                    gridRow: 2,
+                    gridColumn: 2,
+                    radiate: true,
+                    tone: {
+                      circle: "#36C18D",
+                      dotOuter: "rgba(54, 193, 141, 0.2)",
+                      dotInner: "#36C18D",
+                      avTl: "直播机器人",
+                      form: true,
+                    },
+                  },
+                ]}
+              />
+            </Panel>
             <div className="cf-panel-row">
               <Panel title="平均时延趋势" icon="timer">
-                <TrendChart option={LATENCY_TREND_OPTION} />
+                <ThresholdAreaChart
+                  yUnit="ms"
+                  yTicks={[0, 10, 40, 60, 80, 100, 120]}
+                  xLabels={["08:00", "08:30", "09:00", "10:00", "10:30"]}
+                  threshold={18}
+                  points={[100, 100, 100, 18, 15]}
+                  belowColor="#36C18D"
+                  areaMode="threshold"
+                />
               </Panel>
               <Panel title="平均丢包率趋势" icon="trending-down">
-                <TrendChart option={LOSS_TREND_OPTION} />
+                <ThresholdAreaChart
+                  yUnit="%"
+                  yTicks={[0, 1, 2, 3]}
+                  xLabels={["08:00", "08:30", "09:00", "10:00", "10:30"]}
+                  threshold={0.5}
+                  points={[3, 3, 3, 0.5, 0.5]}
+                  belowColor="#36C18D"
+                  areaMode="threshold"
+                />
               </Panel>
             </div>
           </div>

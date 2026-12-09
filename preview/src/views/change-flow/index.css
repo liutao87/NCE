@@ -65,7 +65,7 @@
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-/* 视图缩放控件 */
+/* 视图缩放控件(隐藏) */
 .cf-zoom {
   position: absolute;
   right: 16px;
@@ -79,6 +79,7 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 6px;
   z-index: 10;
+  display: none; /* 隐藏缩放控件(置于末位以覆盖上面的 display: flex) */
 }
 .cf-zoom-btn {
   width: 24px;
@@ -234,6 +235,109 @@
   pointer-events: none;
 }
 
+/* 勾选徽章叠加层:锚点由测量得出(指定连接的图标中点) */
+.cf-flowmap-badges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 勾选徽章:2.375rem 圆角卡 + #36C18D 勾选小圆 */
+.cf-flowmap-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 2.375rem;
+  height: 2.375rem;
+  border-radius: 0.75rem;
+  background: #393939;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cf-flowmap-badge-circle {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: #36C18D;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ----- 丢包/时延信息卡(应用质量定界):表单两行 + 底部倒三角 ----- */
+.cf-flowmap-infos {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.cf-flowmap-info {
+  position: absolute;
+  transform: translate(-50%, -100%); /* 锚点为卡底(倒三角处) */
+  z-index: 9;
+  padding: 0.25rem 0.5rem;
+  background: #393939;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+/* 连线下方变体:卡顶锚定,倒三角朝上 */
+.cf-flowmap-info--below {
+  transform: translate(-50%, 0);
+}
+
+.cf-flowmap-info-row {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem; /* 左右文本最小间距 */
+  line-height: 1.375rem;
+  color: #fff;
+}
+
+.cf-flowmap-info-row + .cf-flowmap-info-row {
+  margin-top: 0.125rem; /* 行间距 */
+}
+
+.cf-flowmap-info-label {
+  flex-shrink: 0;
+  min-width: 2.625rem; /* 统一标签宽,两行值对齐 */
+}
+
+.cf-flowmap-info-val {
+  color: #36C18D;
+}
+
+/* 倒三角:卡片底部居中,指向下方连线;线下方变体改为顶部朝上 */
+.cf-flowmap-info-arrow {
+  position: absolute;
+  left: 50%;
+  bottom: -0.375rem;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 0.375rem solid transparent;
+  border-right: 0.375rem solid transparent;
+  border-top: 0.375rem solid #393939;
+}
+
+.cf-flowmap-info--below .cf-flowmap-info-arrow {
+  top: -0.375rem;
+  bottom: auto;
+  border-top: none;
+  border-bottom: 0.375rem solid #393939; /* 朝上 */
+}
+
+/* 倒三角移至卡片右部(指向右侧连线) */
+.cf-flowmap-info--arrow-right .cf-flowmap-info-arrow {
+  left: auto;
+  right: 1.25rem;
+  transform: none;
+}
+
 /* 阶梯折线(拐弯处圆角,相交处直角穿越),默认绿色,个别连线用 stroke 属性覆写 */
 .cf-flowmap-line {
   fill: none;
@@ -331,6 +435,43 @@
   opacity: 0.4;
 }
 
+/* 节点上方提示卡(如:水滴上行流量)— 略上移、略偏左 */
+.cf-flowmap-tip {
+  position: absolute;
+  bottom: calc(100% + 0.75rem); /* 悬浮于节点块上方(略高) */
+  left: calc(50% - 1.5rem); /* 居中基础上略偏左 */
+  transform: translateX(-50%);
+  z-index: 9;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #393939;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem; /* 图标与文本间距 */
+  white-space: nowrap;
+}
+
+.cf-flowmap-tip-text {
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  color: #fff;
+}
+
+/* 连线中点 tip 层:测量定位,居中于锚点 */
+.cf-flowmap-tips {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* 锚定式 tip:左/上定位 + 双向居中(覆盖节点式 tip 的 bottom/left 布局) */
+.cf-flowmap-tip--anchor {
+  bottom: auto;
+  transform: translate(-50%, -50%);
+}
+
 .cf-flowmap-node-icon {
   display: inline-flex; /* 连线锚点:图标几何中心 */
 }
@@ -342,11 +483,291 @@
   text-align: center;
 }
 
-/* 占位内容区(数字地图/趋势图等待呈现) */
-.cf-panel-canvas {
-  min-height: 8rem;
-  border-radius: 0.375rem;
-  background: rgba(255, 255, 255, 0.03);
+/* ----- AP 故障查询:AP 卡片网格(内容驱动宽度,显式行布局) ----- */
+.cf-apcards {
+  margin-left: 1.25rem; /* 容器左外间距 */
+  padding: 5rem 0; /* 上下 5rem,左右 0 */
+  display: grid;
+  grid-template-columns: repeat(6, max-content); /* 列宽由内容撑开 */
+  row-gap: 8.75rem; /* 行间距 */
+  column-gap: 1.875rem; /* 列间距 */
+}
+
+/* 覆盖式变体(AP故障查询):容器内边距 5rem 0 5rem 5rem,无左外间距,列间距 8.75rem;
+   chip 绝对定位于 cf-apcard-bottom 上方,卡片流式高度仅含 bottom */
+.cf-apcards--overlay {
+  margin-left: 0;
+  padding: 5rem 0 5rem 5rem;
+  column-gap: 8.75rem;
+}
+
+.cf-apcards--overlay .cf-apcard {
+  position: relative; /* chip 绝对定位基准 */
+}
+
+.cf-apcards--overlay .cf-apcard-top {
+  position: absolute;
+  bottom: calc(100% + 0.25rem); /* 悬浮于 bottom 节点上方 */
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.cf-apcard {
+  display: flex;
+  flex-direction: column;
+  align-items: center; /* 上/下容器水平居中 */
+  gap: 0.25rem;
+}
+
+/* 上部容器:利用率 chip */
+.cf-apcard-top {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #393939;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  z-index: 9; /* 置于射线等叠加元素之上(定位态生效) */
+}
+
+/* 加载态 chip:2.5rem 方块,仅含 1.25rem 加载图标(旋转) */
+.cf-apcard-top--loading {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+}
+
+.cf-apcard-top--loading svg {
+  animation: cf-apcard-loading-spin 1s linear infinite;
+}
+
+@keyframes cf-apcard-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cf-apcard-top-text {
+  font-size: 0.875rem;
+  line-height: 1.375rem;
+  color: #fff;
+  white-space: nowrap;
+}
+
+/* 下部容器:上下布局(信号圆 + AP 名称) */
+.cf-apcard-bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.cf-apcard-circle {
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: #36C18D;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cf-apcard-name {
+  font-size: 0.875rem;
+  color: #fff;
+}
+
+/* 射线发散卡:射线自 cf-apcard-circle 圆心发散(渐变楔形,细起始端) */
+.cf-apcard--radiate {
+  position: relative; /* 右侧头像组锚点 */
+}
+
+.cf-apcard--radiate .cf-apcard-circle {
+  position: relative; /* 射线 SVG 锚点 */
+  background: #e7434a; /* 发散卡(异常)信号圆红色 */
+}
+
+/* 发散卡头像组(图片头像 + 名称):右下角(left:100%, bottom:-3rem) */
+.cf-apcard-avatar {
+  position: absolute;
+  left: 100%;
+  bottom: -3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+}
+
+/* 左上角变体 */
+.cf-apcard-avatar--tl {
+  left: -6rem;
+  right: auto;
+  bottom: auto;
+  top: -3rem;
+}
+
+.cf-apcard-avatar-img {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.cf-apcard-avatar-name {
+  font-size: 0.875rem;
+  color: #fff;
+}
+
+/* 头像上方表单卡(label + value 行):悬浮于 tl 头像正上方 */
+.cf-apcard-form {
+  position: absolute;
+  bottom: calc(100% + 0.5rem);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.25rem 0.5rem;
+  background: #393939;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem; /* 行间距 */
+  white-space: nowrap;
+}
+
+.cf-apcard-form-row {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  line-height: 1.375rem;
+}
+
+.cf-apcard-form-label {
+  flex-shrink: 0;
+  min-width: 3.5rem; /* 统一标签宽,值对齐 */
+  font-size: 0.875rem;
+  color: #c9c9c9;
+}
+
+.cf-apcard-form-value {
+  font-size: 0.875rem;
+  color: #fff;
+}
+
+.cf-apcard-radiate {
+  position: absolute;
+  inset: -5rem; /* 射线区域自圆缘外扩 5rem */
+  overflow: visible; /* 超出 viewBox 的射线照常渲染 */
+  pointer-events: none;
+}
+
+/* ----- 阈值趋势图(SVG 自绘):刻度/单位/时间/红色虚线阈值/分色曲线 ----- */
+.cf-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cf-chart-tick {
+  fill: #939393;
+  font-size: 10px;
+}
+
+.cf-chart-axis {
+  stroke: rgba(147, 147, 147, 0.3);
+  stroke-width: 1;
+}
+
+.cf-chart-grid {
+  stroke: rgba(147, 147, 147, 0.12);
+  stroke-width: 1;
+}
+
+.cf-chart-threshold {
+  stroke: #E54545;
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+
+/* ----- 应用流量分布(桑基图) ----- */
+.cf-flowdist-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 0.5rem;
+}
+
+/* 左上现状文案:两行(日期区间 + 现状) */
+.cf-flowdist-period {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+  color: #939393;
+}
+
+.cf-flowdist-rec-title {
+  flex: 0 0 2.5rem;
+  text-align: right;
+  font-size: 0.75rem;
+  line-height: 1.0625rem;
+  color: #939393;
+}
+
+/* 桑基图:节点标签/副文案/推荐值/流量带值 */
+.cf-sankey {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.cf-sankey-label {
+  fill: #c9c9c9;
+  font-size: 11px;
+}
+
+.cf-sankey-sub {
+  fill: #939393;
+  font-size: 10px;
+}
+
+.cf-sankey-rec {
+  fill: #fff;
+  font-size: 11px;
+}
+
+.cf-sankey-value {
+  fill: #fff;
+  font-size: 9px;
+}
+
+/* 底部图例(x 轴位置):四类 */
+.cf-flowdist-legend {
+  margin-top: 0.875rem;
+  display: flex;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.cf-flowdist-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: #939393;
+}
+
+.cf-flowdist-legend-dot {
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 0.125rem;
 }
 
 /* ----- 用户详情卡:头像头部 + 详情表单 ----- */
