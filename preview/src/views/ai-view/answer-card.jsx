@@ -202,7 +202,7 @@ function SummaryBlock() {
 // 子步骤与主步骤共享同一条垂直主线,子步骤圆圈更小
 // 步骤 16:子步骤"优化方案推荐"含"确认下发"按钮,必须点击后才继续
 export default function AnswerCard({ onDone, onRestart }) {
-  const { launchAiFlow } = useApp();
+  const { launchAiFlow, setCfReveal } = useApp();
   const [phase, setPhase] = useState("wait"); // wait | running | done
   const [stepIdx, setStepIdx] = useState(0);
   const [subIdx, setSubIdx] = useState(0);
@@ -224,7 +224,7 @@ export default function AnswerCard({ onDone, onRestart }) {
   const isThink = currentStep && currentStep.kind === "think";
   const thinkText = isThink ? currentStep.lines.join("\n") : "";
   const think = useTypewriter(thinkText, {
-    speed: 2,
+    speed: 1,
     enabled: phase === "running" && isThink,
   });
 
@@ -241,6 +241,16 @@ export default function AnswerCard({ onDone, onRestart }) {
     if (phase === "running") launchAiFlow();
   }, [phase]);
 
+  // 右侧模块渐进显现:左侧打印到第 N 个执行步骤时,右侧显现第 N 个模块
+  // (左侧模块与右侧 .cf-module 一一对应;思考步骤不显现模块)
+  useEffect(() => {
+    if (phase !== "running" || isThink) return;
+    const execCount = TS_STEPS.slice(0, stepIdx).filter(
+      (s) => s.kind === "exec"
+    ).length;
+    setCfReveal(execCount + 1);
+  }, [phase, stepIdx, isThink, setCfReveal]);
+
   // 流程推进状态机:思考步骤打印完成后推进; 执行步骤暂停后推进;
   // 含子步骤的执行步骤按 subIdx 顺序推进(不暂停); 步骤 16 等待确认下发
   useEffect(() => {
@@ -249,20 +259,20 @@ export default function AnswerCard({ onDone, onRestart }) {
     const later = (fn, ms) => timers.push(setTimeout(fn, ms));
 
     if (isThink) {
-      if (think.done) later(() => next(), 450);
+      if (think.done) later(() => next(), 700);
     } else if (currentStep.subs) {
       // 含子步骤:步骤 16 在 subIdx=0 且未确认时阻塞
       if (currentStep.confirm && subIdx === 0 && !confirmed16) {
         return undefined;
       }
       if (subIdx < currentStep.subs.length - 1) {
-        later(() => setSubIdx((s) => s + 1), 600);
+        later(() => setSubIdx((s) => s + 1), 900);
       } else {
-        later(() => next(), 1000);
+        later(() => next(), 1500);
       }
     } else {
       // 简单执行步骤:暂停后推进(与右侧联动)
-      later(() => next(), 1100);
+      later(() => next(), 1700);
     }
     return () => timers.forEach((t) => clearTimeout(t));
   }, [phase, stepIdx, subIdx, confirmed16, isThink, think.done]);

@@ -1,7 +1,8 @@
-import { useState, useRef, useLayoutEffect, useId } from "react";
+import { useState, useRef, useLayoutEffect, useId, useEffect } from "react";
 import { Checkbox, Pagination } from "antd";
 import { Icon } from "../../../assets/shared/icon.jsx";
 import Chart from "../../../assets/shared/chart.jsx";
+import { useApp } from "../../context.jsx";
 import "./index.css";
 
 // Layer 4: 配置变更流程 — .cf-flow 画布(上下布局,13 个工具执行结果模块)
@@ -702,6 +703,19 @@ const PATH_FLOW_LINKS = [
   [6, 0, 7, 0, false, "#E54545"], // AP-1 → 智能办公电脑(红色)
 ];
 
+// 流光节点序列(自智能办公电脑逆向至边缘计算中心,沿焦点链路):
+// 智能办公电脑 → AP-1 → 交换机1 → 汇聚交换机2 → 核心交换机 → 防火墙 → 移动专线 → 边缘计算中心
+const PATH_FLOW_NODES = [
+  [7, 0], // 智能办公电脑
+  [6, 0], // AP-1
+  [5, 0], // 交换机1
+  [4, 1], // 汇聚交换机2
+  [3, 0], // 核心交换机
+  [2, 0], // 防火墙
+  [1, 0], // 移动专线
+  [0, 0], // 边缘计算中心
+];
+
 // 勾选徽章(纯叠加,不改连线):第 5 位 anchor —
 //   "src-right" = 源节点图标右侧一点,连线上方
 //   "dst-left"  = 目标节点图标左侧一点,连线上方
@@ -780,6 +794,7 @@ const PATH_FLOW = {
   columns: PATH_FLOW_COLUMNS,
   links: PATH_FLOW_LINKS,
   badges: PATH_FLOW_BADGES,
+  flowNodes: PATH_FLOW_NODES,
 };
 
 // 广域优化方案下发变体工厂:8 列拓扑 + 防火墙上方策略 tip(无徽章/信息卡)
@@ -831,6 +846,7 @@ const WIRE_OPT_FLOW_A = {
       : col
   ),
   links: PATH_FLOW_LINKS,
+  flowNodes: PATH_FLOW_NODES,
 };
 // 第二个数字地图:汇聚交换机2 → 交换机1 连线中间 tip(绿色 check,业务正常,略上移)
 const WIRE_OPT_FLOW_B = {
@@ -845,6 +861,7 @@ const WIRE_OPT_FLOW_B = {
       dy: -20,
     },
   ],
+  flowNodes: PATH_FLOW_NODES,
 };
 
 // 收光/发光功率信息卡内容(值白色)
@@ -891,6 +908,7 @@ const PATH_FLOW_WIRED = {
   links: PATH_FLOW_LINKS,
   infos: WIRED_INFO_CARDS,
   tips: WIRED_LINE_TIPS,
+  flowNodes: PATH_FLOW_NODES,
 };
 
 // ----- AP 故障查询:AP 卡片网格(内容驱动宽度,显式行布局) -----
@@ -1138,6 +1156,8 @@ function FlowMap({ data }) {
   const [badges, setBadges] = useState([]);
   const [infos, setInfos] = useState([]);
   const [tips, setTips] = useState([]);
+  const [flowD, setFlowD] = useState("");
+  const [flowLen, setFlowLen] = useState(0);
 
   const measure = () => {
     const wrap = wrapRef.current;
@@ -1218,6 +1238,41 @@ function FlowMap({ data }) {
         })
         .filter(Boolean)
     );
+    // 流光路径:按节点序列拼接正交折线(经列间距中点转折),供光束沿路流动
+    const flowNodes = data && data.flowNodes;
+    if (flowNodes && flowNodes.length > 1) {
+      const pts = flowNodes
+        .map((n) => center(`i-${n[0]}-${n[1]}`))
+        .filter(Boolean);
+      if (pts.length === flowNodes.length) {
+        const raw = [];
+        for (let i = 0; i < pts.length - 1; i++) {
+          const P = pts[i];
+          const Q = pts[i + 1];
+          const midX = (P.x + Q.x) / 2;
+          raw.push([P.x, P.y], [midX, P.y], [midX, Q.y], [Q.x, Q.y]);
+        }
+        const path = [];
+        for (const p of raw) {
+          const last = path[path.length - 1];
+          if (!last || last[0] !== p[0] || last[1] !== p[1]) path.push(p);
+        }
+        const d = `M ${path.map((p) => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join(" L ")}`;
+        // 手动计算路径总长(逐段求和,不依赖 DOM API)
+        let len = 0;
+        for (let i = 0; i < path.length - 1; i++) {
+          len += Math.hypot(
+            path[i + 1][0] - path[i][0],
+            path[i + 1][1] - path[i][1]
+          );
+        }
+        setFlowD(d);
+        setFlowLen(len);
+      }
+    } else {
+      setFlowD("");
+      setFlowLen(0);
+    }
   };
 
   useLayoutEffect(() => {
@@ -1252,6 +1307,34 @@ function FlowMap({ data }) {
           />
         ))}
       </svg>
+      {/* 流光(3 层光束,4 根等间距):置于连线层之上,只新增效果不改流程图 */}
+      {flowD && flowLen > 0 ? (
+        <svg className="cf-flowmap-svg">
+          {[
+            { l: 150, cls: "cf-streak-glow" },
+            { l: 90, cls: "cf-streak-mid" },
+            { l: 36, cls: "cf-streak-core" },
+          ].map((layer) => {
+            const spacing = flowLen / 4;
+            return (
+              <path
+                key={layer.cls}
+                d={flowD}
+                className={layer.cls}
+                strokeDasharray={`${layer.l} ${(spacing - layer.l).toFixed(1)}`}
+              >
+                <animate
+                  attributeName="stroke-dashoffset"
+                  from={String(layer.l)}
+                  to={String((layer.l - spacing).toFixed(1))}
+                  dur="1.2s"
+                  repeatCount="indefinite"
+                />
+              </path>
+            );
+          })}
+        </svg>
+      ) : null}
       {/* 勾选徽章叠加层:指定连接中点(不改原流程图) */}
       {badges.length ? (
         <div className="cf-flowmap-badges">
@@ -1538,6 +1621,10 @@ function AccessStatsPanel() {
 }
 
 export default function ChangeFlow(props) {
+  // 右侧模块渐进显现数(与左侧会话打印的执行步骤一一对应)
+  const { cfReveal } = useApp();
+  const reveal = cfReveal == null ? 13 : cfReveal;
+
   // 视图缩放
   const ZOOM_MIN = 0.5;
   const ZOOM_MAX = 1.5;
@@ -1547,6 +1634,15 @@ export default function ChangeFlow(props) {
     setZoom((z) => Math.min(ZOOM_MAX, Math.round((z + ZOOM_STEP) * 10) / 10));
   const zoomOut = () =>
     setZoom((z) => Math.max(ZOOM_MIN, Math.round((z - ZOOM_STEP) * 10) / 10));
+
+  // 模块显现时,画布平滑滚动到底部(与左侧会话打印节奏一致,慢慢向下滑)
+  const flowRef = useRef(null);
+  useEffect(() => {
+    const el = flowRef.current;
+    if (el && reveal > 0) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    }
+  }, [reveal]);
 
   return (
     <div className={`cf ${props.theme === "light" ? "cf--light" : ""}`}>
@@ -1565,9 +1661,13 @@ export default function ChangeFlow(props) {
         </button>
       </header>
 
-      <main className="cf-flow" style={{ transform: `scale(${zoom})` }}>
+      <main
+        className="cf-flow"
+        ref={flowRef}
+        style={{ transform: `scale(${zoom})` }}
+      >
         {/* ===== 模块一:用户详情 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "0.25s" }}>
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 1 ? undefined : "none" }}>
           <ModuleHead tool="查询用户基本信息" />
           <div className="cf-module-body">
             <Panel title="用户详情" icon="user" half boxed noLink>
@@ -1602,7 +1702,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块二:查询路径信息 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "0.4s" }}>
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 2 ? undefined : "none" }}>
           <ModuleHead tool="查询路径信息" />
           <div className="cf-module-body">
             <Panel title="路径信息" icon="workflow" half noLink>
@@ -1613,7 +1713,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块三:应用质量定界 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "0.55s" }}>
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 3 ? undefined : "none" }}>
           <ModuleHead tool="应用质量定界" />
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW_BASE} />
@@ -1629,7 +1729,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块四:AP故障查询 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "0.7s" }}>
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 4 ? undefined : "none" }}>
           <ModuleHead tool="AP故障查询" />
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" mapBg>
@@ -1644,7 +1744,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块五:无线异常流量分析 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "0.85s" }}>
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 5 ? undefined : "none" }}>
           <ModuleHead tool="无线异常流量分析" />
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW_WLAN} />
@@ -1652,7 +1752,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块六:有线类问题排障 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "1s" }}>
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 6 ? undefined : "none" }}>
           <ModuleHead tool="有线类问题排障" />
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW_WIRED} />
@@ -1674,7 +1774,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块七:广域类问题排障 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "1.15s" }}>
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 7 ? undefined : "none" }}>
           <ModuleHead tool="广域类问题排障" />
           <div className="cf-module-body">
             <Panel title="广域带宽利用率" icon="globe" half noLink>
@@ -1692,7 +1792,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块八:广域类异常流分析 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "1.3s" }}>
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 8 ? undefined : "none" }}>
           <ModuleHead tool="广域类异常流分析" />
           <div className="cf-module-body">
             <Panel title="应用流量分布" icon="chart-column">
@@ -1702,7 +1802,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块九:无线优化方案下发 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "1.45s" }}>
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 9 ? undefined : "none" }}>
           <ModuleHead tool="无线优化方案下发" />
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" mapBg>
@@ -1766,7 +1866,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块十:广域优化方案下发 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "1.6s" }}>
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 10 ? undefined : "none" }}>
           <ModuleHead tool="广域优化方案下发" />
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" map mapData={WAN_OPT_FLOW_A} />
@@ -1775,7 +1875,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块十一:有线优化方案下发 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "1.75s" }}>
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 11 ? undefined : "none" }}>
           <ModuleHead tool="有线优化方案下发" />
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" map mapData={WIRE_OPT_FLOW_A} />
@@ -1784,7 +1884,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块十二:iFlow仿真 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "1.9s" }}>
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 12 ? undefined : "none" }}>
           <ModuleHead tool="iFlow仿真" />
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" mapBg>
@@ -1799,7 +1899,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块十三:结果 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "2.05s" }}>
+        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 13 ? undefined : "none" }}>
           <ModuleHead tool="结果" plain />
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" mapBg>

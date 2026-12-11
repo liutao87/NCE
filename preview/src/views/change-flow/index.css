@@ -345,6 +345,26 @@
   stroke-width: 1.5;
 }
 
+/* 流光光束(3 层):白亮核 + 白色中段/辉光拖尾,头对齐尾渐隐,循环扫过路径 */
+.cf-streak-core {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-linecap: initial;
+}
+
+.cf-streak-mid {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.55);
+  stroke-width: 1;
+}
+
+.cf-streak-glow {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 1;
+}
+
 /* 节点列:7 列均分,画布固定高度,节点按 top% 垂直定位 */
 .cf-flowmap-cols {
   position: relative; /* 节点层位于连线层之上 */

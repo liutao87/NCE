@@ -17,6 +17,9 @@ export function AppProvider({ children }) {
   // 配置变更流程启动标记:AI 问答点击「确认」后 +1,右侧画布切换为流程组件;
   // 每次发送新提问重置为 0(回到"内容生成中")
   const [aiFlowRunId, setAiFlowRunId] = useState(0);
+  // 右侧流程模块渐进显现数(0~13):与左侧会话打印的执行步骤一一对应;
+  // 每次发送新提问重置为 0,随打印逐步 +1
+  const [cfReveal, setCfReveal] = useState(0);
   // 从首页输入框/模板库携带到 AI 会话的待发送内容(跳转后自动开始问答)
   // 形如 { text, title } —— title 为模板名(可选),用作会话标题
   const [pendingQuestion, setPendingQuestion] = useState(null);
@@ -36,9 +39,12 @@ export function AppProvider({ children }) {
     startAiChat: () => {
       setAiChatActive(true);
       setAiFlowRunId(0);
+      setCfReveal(0);
     },
     aiFlowRunId,
     launchAiFlow: () => setAiFlowRunId((id) => id + 1),
+    cfReveal,
+    setCfReveal,
     pendingQuestion,
     setPendingQuestion,
   };
