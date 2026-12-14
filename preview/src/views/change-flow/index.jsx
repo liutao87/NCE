@@ -37,12 +37,20 @@ function Panel({
   noLink = false,
   children,
 }) {
+  // 地图卡默认 titleExtra:下拉选择器(可被显式传入覆盖)
+  const defaultMapExtra = (map || mapBg) && !titleExtra ? (
+    <span className="cf-panel-title-extra">
+      A制造工厂/采集中心
+      <Icon name="chevron-down" size="0.875rem" color="#939393" />
+    </span>
+  ) : null;
+  const extra = titleExtra || defaultMapExtra;
   return (
     <div className={`cf-panel ${half ? "cf-panel--half" : ""}`}>
       <div className="cf-panel-title">
         <Icon name={icon} size="0.875rem" />
         <span className="cf-panel-title-text">{title}</span>
-        {titleExtra}
+        {extra}
         {noLink ? null : (
           <Icon
             name="external-link"
@@ -1713,7 +1721,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块三:应用质量定界 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 3 ? undefined : "none" }}>
+        <section className="cf-module cf-module--app-quality cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 3 ? undefined : "none" }}>
           <ModuleHead tool="应用质量定界" />
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW_BASE} />
@@ -1752,7 +1760,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块六:有线类问题排障 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 6 ? undefined : "none" }}>
+        <section className="cf-module cf-module--wired cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 6 ? undefined : "none" }}>
           <ModuleHead tool="有线类问题排障" />
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" map mapData={PATH_FLOW_WIRED} />
@@ -1767,7 +1775,7 @@ export default function ChangeFlow(props) {
                 <TrendChart option={OPTICAL_POWER3_TREND_OPTION} />
               </Panel>
               <Panel title="汇聚交换机2接口10GE1/0/0的发光功率趋势" icon="zap" noLink>
-                <OpticalThresholdChart option={OPTICAL_POWER4_TREND_OPTION} />
+                <TrendChart option={OPTICAL_POWER3_TREND_OPTION} />
               </Panel>
             </div>
           </div>
@@ -1875,7 +1883,7 @@ export default function ChangeFlow(props) {
         </section>
 
         {/* ===== 模块十一:有线优化方案下发 ===== */}
-        <section className="cf-module cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 11 ? undefined : "none" }}>
+        <section className="cf-module cf-module--wire-opt cf-anim" style={{ animationDelay: "0.1s", display: reveal >= 11 ? undefined : "none" }}>
           <ModuleHead tool="有线优化方案下发" />
           <div className="cf-module-body">
             <Panel title="数字地图" icon="map-pin" map mapData={WIRE_OPT_FLOW_A} />

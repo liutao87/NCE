@@ -221,6 +221,21 @@
   padding-top: 8rem;
 }
 
+/* 应用质量定界模块:地图卡顶部预留 5rem */
+.cf-module--app-quality .cf-panel-body--map {
+  padding-top: 5rem;
+}
+
+/* 有线类问题排障模块:地图卡顶部预留 3rem */
+.cf-module--wired .cf-panel-body--map {
+  padding-top: 3rem;
+}
+
+/* 有线优化方案下发模块(第一张地图):顶部预留 2rem */
+.cf-module--wire-opt .cf-panel:first-child .cf-panel-body--map {
+  padding-top: 2rem;
+}
+
 /* ----- 数字地图卡:拓扑流程图(HTML 节点 + SVG 直线层) ----- */
 .cf-flowmap {
   position: relative; /* 连线层定位基准 */
