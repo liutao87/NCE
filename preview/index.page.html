@@ -12744,7 +12744,36 @@ function FlowMap({ data }) {
           const last = path[path.length - 1];
           if (!last || last[0] !== p[0] || last[1] !== p[1]) path.push(p);
         }
-        const d = `M ${path.map((p) => `${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join(" L ")}`;
+        // 带圆角的路径(转角处 Q 曲线,与流程图连线风格一致)
+        const R = 8;
+        let d = `M ${path[0][0].toFixed(2)} ${path[0][1].toFixed(2)}`;
+        for (let pi = 1; pi < path.length - 1; pi++) {
+          const prev = path[pi - 1];
+          const curr = path[pi];
+          const next = path[pi + 1];
+          const d1 = [curr[0] - prev[0], curr[1] - prev[1]];
+          const d2 = [next[0] - curr[0], next[1] - curr[1]];
+          const len1 = Math.hypot(d1[0], d1[1]);
+          const len2 = Math.hypot(d2[0], d2[1]);
+          const cross = d1[0] * d2[1] - d1[1] * d2[0];
+          if (Math.abs(cross) < 0.01 || len1 === 0 || len2 === 0) {
+            d += ` L ${curr[0].toFixed(2)} ${curr[1].toFixed(2)}`;
+            continue;
+          }
+          const r = Math.min(R, len1 / 2, len2 / 2);
+          const before = [
+            curr[0] - (d1[0] / len1) * r,
+            curr[1] - (d1[1] / len1) * r,
+          ];
+          const after = [
+            curr[0] + (d2[0] / len2) * r,
+            curr[1] + (d2[1] / len2) * r,
+          ];
+          d += ` L ${before[0].toFixed(2)} ${before[1].toFixed(2)}`;
+          d += ` Q ${curr[0].toFixed(2)} ${curr[1].toFixed(2)} ${after[0].toFixed(2)} ${after[1].toFixed(2)}`;
+        }
+        const lastPt = path[path.length - 1];
+        d += ` L ${lastPt[0].toFixed(2)} ${lastPt[1].toFixed(2)}`;
         // 手动计算路径总长(逐段求和,不依赖 DOM API)
         let len = 0;
         for (let i = 0; i < path.length - 1; i++) {
