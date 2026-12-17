@@ -233,129 +233,146 @@ function ThresholdAreaChart({
 }
 
 // ----- 应用流量分布(桑基流图:三条链路 → 四类流量带) -----
-const FLOW_DIST_CATS = [
+FLOW_DIST_CATS = [
   { name: "数据类", color: "#4C8DFF" },
   { name: "企业服装类", color: "#36C18D" },
   { name: "实时类", color: "#AD66FF" },
   { name: "其它", color: "#9A9A9A" },
 ];
 
+// 桑基图数据:左侧"现状"链路 → 右侧"推荐"链路
+// 左侧(上→下):MPLS-移动现状/MPLS-联通现状/Internet现状
+// 右侧(上→下):MPLS-移动推荐/MPLS-联通推荐/Internet推荐
 const FLOW_DIST_LINKS = [
-  { name: "internet", cap: "容量500M", rec: "70M", flows: [40, 100, 60, 50] },
-  { name: "MPLS-联通", cap: "容量300M", rec: "60M", flows: [30, 80, 50, 40] },
-  { name: "MPLS-移动", cap: "容量500M", rec: "90M", flows: [50, 120, 70, 60] },
+  { name: "MPLS-移动", cap: "容量500M", flows: [90, 100, 120] },
+  { name: "MPLS-联通", cap: "容量300M", flows: [50, 70, 80, 40] },
+  { name: "Internet", cap: "容量500M", flows: [90, 120, 100, 40] },
 ];
 
-// 应用流量分布:左侧三条链路(y 轴,两行标签)各流出四条分类色流量带,
-// 带末端标注流量值,最右为推荐值,底部四色图例(x 轴位置)
+const FLOW_DIST_RIGHT = [
+  { name: "MPLS-移动", cap: "容量500M" },
+  { name: "MPLS-联通", cap: "容量300M" },
+  { name: "Internet", cap: "容量500M" },
+];
+
+// 连线定义:[左链路索引, 右链路索引, 流量值]
+// 0=MPLS-移动, 1=MPLS-联通, 2=Internet
+const FLOW_DIST_CONNECTIONS = [
+  // MPLS-移动现状(0): 3 条
+  [0, 2, 90],    // → Internet推荐
+  [0, 0, 100],   // → MPLS-移动推荐
+  [0, 0, 120],   // → MPLS-移动推荐
+  // MPLS-联通现状(1): 4 条
+  [1, 2, 50],    // → Internet推荐
+  [1, 1, 70],    // → MPLS-联通推荐
+  [1, 1, 80],    // → MPLS-联通推荐
+  [1, 1, 40],    // → MPLS-联通推荐
+  // Internet现状(2): 4 条
+  [2, 2, 90],    // → Internet推荐
+  [2, 2, 120],   // → Internet推荐
+  [2, 0, 100],   // → MPLS-移动推荐
+  [2, 2, 40],    // → Internet推荐
+];
+
+// 应用流量分布桑基图:左侧"现状"链路 → 右侧"推荐"链路
+// 流量带为贝塞尔曲线,中间交叉(Internet现状→MPLS移动推荐 等)
 function FlowDistChart() {
-  const links = FLOW_DIST_LINKS;
-  const cats = FLOW_DIST_CATS;
   const W = 600;
-  const H = 260;
-  const PT = 14;
-  const PB = 10;
-  const plotH = H - PT - PB;
-  const ROW_GAP = 28; // 行间距
-  const RIBBON_GAP = 2; // 同行流量带间隙
-  const totals = links.map((l) => l.flows.reduce((a, b) => a + b, 0));
-  const grand = totals.reduce((a, b) => a + b, 0);
-  const scale =
-    (plotH -
-      (links.length - 1) * ROW_GAP -
-      links.length * (cats.length - 1) * RIBBON_GAP) /
-    grand;
+  const H = 300;
+  const PT = 20;
+  const PB = 16;
+  const LX = 100;
+  const RX = 495;
+  const BAR_W = 6;
+  const MX = (LX + BAR_W + RX) / 2;
 
-  const LX = 118; // 左节点条 x
-  const BAR_W = 8;
-  const RX = 480; // 流量带右端
+  const lefts = FLOW_DIST_LINKS;
+  const rights = FLOW_DIST_RIGHT;
+  const conns = FLOW_DIST_CONNECTIONS;
+  const colors = FLOW_DIST_CATS.map((c) => c.color);
 
-  let y = PT;
-  const rows = links.map((l, j) => {
-    const node = {
-      y,
-      h: totals[j] * scale + (cats.length - 1) * RIBBON_GAP,
-    };
-    y += node.h + ROW_GAP;
-    return node;
-  });
+  // 左列:3 条链路(从上到下)
+  const lGap = (H - PT - PB - lefts.length * 60) / (lefts.length + 1);
+  const leftNodes = lefts.map((l, i) => ({
+    y: PT + lGap + i * (60 + lGap),
+    h: 60,
+    ...l,
+  }));
+
+  // 右列:3 条链路(从上到下)
+  const rGap = (H - PT - PB - rights.length * 60) / (rights.length + 1);
+  const rightNodes = rights.map((r, i) => ({
+    y: PT + rGap + i * (60 + rGap),
+    h: 60,
+    ...r,
+  }));
+
+  // 按流量比例将节点高度(50px)分配给各连线,使线条总高度撑满节点条
+  // 左侧:各链路出线按流量比例分配 50px;右侧:各链路入线按流量比例分配 50px
+  const NODE_H = 60;
+  const leftTotals = lefts.map((l, li) =>
+    conns.filter((c) => c[0] === li).reduce((a, c) => a + c[2], 0)
+  );
+  const rightTotals = rights.map((r, ri) =>
+    conns.filter((c) => c[1] === ri).reduce((a, c) => a + c[2], 0)
+  );
+  const leftOffsets = lefts.map(() => 0);
+  const rightOffsets = rights.map(() => 0);
 
   return (
     <div className="cf-flowdist">
       <div className="cf-flowdist-head">
         <div className="cf-flowdist-period">
           <span>2021/06/30-2021/07/30</span>
-          <span>现状</span>
         </div>
-        <span className="cf-flowdist-rec-title">推荐</span>
       </div>
       <svg className="cf-sankey" viewBox={`0 0 ${W} ${H}`} role="img">
-        {links.map((l, j) => {
-          const node = rows[j];
+        {/* 连线:贝塞尔曲线(中间交叉,线条撑满节点条高度) */}
+        {conns.map((c, ci) => {
+          const [li, ri, flow] = c;
+          const ln = leftNodes[li];
+          const rn = rightNodes[ri];
+          // 左侧厚度:按流量比例分配节点高度
+          const th = (flow / leftTotals[li]) * NODE_H;
+          const y1 = ln.y + leftOffsets[li];
+          leftOffsets[li] += th;
+          // 右侧落点:按流量比例分配节点高度
+          const rTh = (flow / rightTotals[ri]) * NODE_H;
+          const y2 = rn.y + rightOffsets[ri];
+          rightOffsets[ri] += rTh;
           const x1 = LX + BAR_W;
-          let py = node.y;
+          const x2 = RX;
+          const color = colors[ci % colors.length];
+          const d = `M ${x1} ${y1.toFixed(1)} C ${MX} ${y1.toFixed(1)} ${MX} ${y2.toFixed(1)} ${x2} ${y2.toFixed(1)} L ${x2} ${(y2 + rTh).toFixed(1)} C ${MX} ${(y2 + rTh).toFixed(1)} ${MX} ${(y1 + th).toFixed(1)} ${x1} ${(y1 + th).toFixed(1)} Z`;
           return (
-            <g key={`row-${j}`}>
-              {/* 左节点条 + 两行标签 */}
-              <rect
-                x={LX}
-                y={node.y}
-                width={BAR_W}
-                height={node.h}
-                rx="2"
-                fill="#9A9A9A"
-              />
-              <text
-                x={LX - 8}
-                y={node.y + node.h / 2 - 2}
-                textAnchor="end"
-                className="cf-sankey-label"
-              >
-                {l.name}
-              </text>
-              <text
-                x={LX - 8}
-                y={node.y + node.h / 2 + 10}
-                textAnchor="end"
-                className="cf-sankey-sub"
-              >
-                {l.cap}
-              </text>
-              {/* 四条分类色流量带 + 末端值 */}
-              {cats.map((c, ci) => {
-                const v = l.flows[ci];
-                const th = v * scale;
-                const d = `M ${x1} ${py.toFixed(2)} L ${RX} ${py.toFixed(2)} L ${RX} ${(
-                  py + th
-                ).toFixed(2)} L ${x1} ${(py + th).toFixed(2)} Z`;
-                const el = (
-                  <g key={`rib-${j}-${ci}`}>
-                    <path d={d} fill={c.color} opacity="0.4">
-                      <title>{`${l.name} ${c.name} ${v}M`}</title>
-                    </path>
-                    <text
-                      x={RX + 6}
-                      y={(py + th / 2 + 3).toFixed(2)}
-                      className="cf-sankey-value"
-                    >
-                      {v}M
-                    </text>
-                  </g>
-                );
-                py += th + RIBBON_GAP;
-                return el;
-              })}
-            </g>
+            <path key={`c-${ci}`} d={d} fill={color} opacity="0.3">
+              <title>{`${lefts[li].name} → ${rights[ri].name} ${flow}M`}</title>
+            </path>
           );
         })}
+        {/* 左节点条 + 标签(现状) */}
+        {leftNodes.map((l, li) => (
+          <g key={`ln-${li}`}>
+            <rect x={LX} y={l.y} width={BAR_W} height={l.h} rx="2" fill="#9A9A9A" />
+            <text x={LX - 8} y={l.y + l.h / 2 - 2} textAnchor="end" className="cf-sankey-label">
+              {l.name}
+            </text>
+            <text x={LX - 8} y={l.y + l.h / 2 + 10} textAnchor="end" className="cf-sankey-sub">
+              {l.cap}
+            </text>
+          </g>
+        ))}
+        {/* 右节点条(不显示文本) */}
+        {rightNodes.map((r, ri) => (
+          <g key={`rn-${ri}`}>
+            <rect x={RX} y={r.y} width={BAR_W} height={r.h} rx="2" fill="#9A9A9A" />
+          </g>
+        ))}
       </svg>
       <div className="cf-flowdist-legend">
-        {cats.map((c) => (
+        {FLOW_DIST_CATS.map((c) => (
           <span className="cf-flowdist-legend-item" key={c.name}>
-            <span
-              className="cf-flowdist-legend-dot"
-              style={{ background: c.color }}
-            />
+            <span className="cf-flowdist-legend-dot" style={{ background: c.color }} />
             {c.name}
           </span>
         ))}
@@ -364,212 +381,7 @@ function FlowDistChart() {
   );
 }
 
-// ----- 趋势面积图(平均丢包率 / 平均时延) -----
-// 5 个时间点的平滑蓝色曲线 + 蓝色半透明面积填充;
-// y 轴固定刻度 + #939393 刻度值,图例隐藏,标题白色
-const TREND_TIMES = ["08:00", "08:30", "09:00", "10:00", "10:30"];
-const LOSS_TREND_VALUES = [2, 5, 3, 8, 6]; // 0~10 间浮动(%)
-const LATENCY_TREND_VALUES = [5, 15, 10, 25, 20]; // 0~30 间浮动
-
-// 平均丢包率趋势:y 轴 0~60 步长 10,单位 %
-const LOSS_TREND_OPTION = {
-  data: TREND_TIMES.map((t, i) => ({ 时间: t, 丢包率: LOSS_TREND_VALUES[i] })),
-  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
-  yAxisTitle: "丢包率(%)",
-  yAxis: {
-    min: 0,
-    max: 60,
-    interval: 10,
-    axisLabel: { color: "#939393" },
-    nameTextStyle: { color: "#ffffff" },
-  },
-  smooth: true,
-  area: true,
-  color: ["#2070f3"],
-  legend: { show: false },
-};
-
-// 平均时延趋势:y 轴 0~180 步长 30
-const LATENCY_TREND_OPTION = {
-  data: TREND_TIMES.map((t, i) => ({ 时间: t, 时延: LATENCY_TREND_VALUES[i] })),
-  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
-  yAxisTitle: "时延",
-  yAxis: {
-    min: 0,
-    max: 180,
-    interval: 30,
-    axisLabel: { color: "#939393" },
-    nameTextStyle: { color: "#ffffff" },
-  },
-  smooth: true,
-  area: true,
-  color: ["#2070f3"],
-  legend: { show: false },
-};
-
-// 交换机1接口10GE1/0/5的发光功率趋势:y 轴 -12~6 步长 3,单位 dBm;
-// 6 个时间点,值在 -6 左右震荡,平滑蓝色曲线 + 蓝色半透明面积填充
-const OPTICAL_TIMES = ["10:00", "10:01", "10:02", "10:03", "10:04", "10:05"];
-const OPTICAL_POWER_VALUES = [-5.8, -6.0, -5.9, -6.1, -6.0, -5.9];
-
-const OPTICAL_POWER_TREND_OPTION = {
-  data: OPTICAL_TIMES.map((t, i) => ({
-    时间: t,
-    发光功率: OPTICAL_POWER_VALUES[i],
-  })),
-  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
-  yAxisTitle: "发光功率(dBm)",
-  yAxis: {
-    min: -12,
-    max: 6,
-    interval: 3,
-    axisLabel: { color: "#939393" },
-    nameTextStyle: { color: "#ffffff" },
-  },
-  smooth: true,
-  area: true,
-  color: ["#2070f3"],
-  legend: { show: false },
-};
-
-// 交换机2接口10GE1/0/5的发光功率趋势:y 轴 -12~6 步长 3(刻度 -12 -9 -6 -3 0 3 6),单位 dBm;
-// 6 个时间点(10:00~10:05),值在 -8~-4 左右徘徊,平滑蓝色曲线 + 蓝色半透明面积填充;
-// 刻度值 #939393,y 轴标题白色
-const OPTICAL_POWER2_VALUES = [-6.0, -5.5, -7.0, -4.5, -6.5, -5.0];
-
-const OPTICAL_POWER2_TREND_OPTION = {
-  data: OPTICAL_TIMES.map((t, i) => ({
-    时间: t,
-    发光功率: OPTICAL_POWER2_VALUES[i],
-  })),
-  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
-  yAxisTitle: "发光功率(dBm)",
-  yAxis: {
-    min: -12,
-    max: 6,
-    interval: 3,
-    axisLabel: { color: "#939393" },
-    nameTextStyle: { color: "#ffffff" },
-  },
-  smooth: true,
-  area: true,
-  color: ["#2070f3"],
-  legend: { show: false },
-};
-
-// 汇聚交换机1接口10GE1/0/0的发光功率趋势:y 轴 -12~6 步长 3(刻度 -12 -9 -6 -3 0 3 6),单位 dBm;
-// 6 个时间点(10:00~10:05),值从 6 震荡降低到 -6,平滑蓝色曲线 + 蓝色半透明面积填充;
-// 刻度值 #939393,y 轴标题白色
-const OPTICAL_POWER3_VALUES = [6.0, 4.5, 2.0, -1.0, -3.5, -6.0];
-
-const OPTICAL_POWER3_TREND_OPTION = {
-  data: OPTICAL_TIMES.map((t, i) => ({
-    时间: t,
-    发光功率: OPTICAL_POWER3_VALUES[i],
-  })),
-  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
-  yAxisTitle: "发光功率(dBm)",
-  yAxis: {
-    min: -12,
-    max: 6,
-    interval: 3,
-    axisLabel: { color: "#939393" },
-    nameTextStyle: { color: "#ffffff" },
-  },
-  smooth: true,
-  area: true,
-  color: ["#2070f3"],
-  legend: { show: false },
-};
-
-// 汇聚交换机2接口10GE1/0/0的发光功率趋势:y 轴 -12~6 步长 3(刻度 -12 -9 -6 -3 0 3 6),单位 dBm;
-// 6 个时间点(10:00~10:05),值从 6 平滑下降到 -10;在 -4.5 处画红色虚线 markLine;
-// visualMap 分段着色:大于 -4.5 蓝色,小于 -4.5 红色(通过 onChartRendered 注入 raw echarts)
-const OPTICAL_POWER4_VALUES = [6.0, 3.0, 0.0, -4.0, -7.0, -10.0];
-
-const OPTICAL_POWER4_TREND_OPTION = {
-  data: OPTICAL_TIMES.map((t, i) => ({
-    时间: t,
-    发光功率: OPTICAL_POWER4_VALUES[i],
-  })),
-  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
-  yAxisTitle: "发光功率(dBm)",
-  yAxis: {
-    min: -12,
-    max: 6,
-    interval: 3,
-    axisLabel: { color: "#939393" },
-    nameTextStyle: { color: "#ffffff" },
-  },
-  smooth: true,
-  area: true,
-  color: ["#2070f3"],
-  legend: { show: false },
-};
-
-// 趋势面积图:固定高度,深色卡片上自适应
-function TrendChart({ option }) {
-  return <Chart name="LineChart" option={option} style={{ height: "13rem" }} />;
-}
-
-// 分段着色趋势面积图:渲染后通过 onChartRendered 注入 visualMap(-4.5 蓝色/红色分段)
-// 与 markLine(-4.5 红色虚线);每次暗色重建后自动重新注入。
-// 用 getOption()/setOption() 全量回写,避免 setOption merge 在 series[].markLine.data
-// 上产生 [undefined, {yAxis}] 之类的合并残留,引发 "Cannot read properties of
-// undefined (reading 'coord')" 渲染错误;dimension 省略,默认取末维(y 值)。
-function OpticalThresholdChart({ option }) {
-  const handleRendered = (chart) => {
-    const ec = chart.getEchartsInstance();
-    if (!ec) return;
-    try {
-      const opt = ec.getOption();
-      // visualMap 分段着色:大于 -4.5 蓝色,小于等于 -4.5 红色
-      // dimension 省略 → 默认取数据末维(1D 数据即 value 本身)为着色依据
-      opt.visualMap = [
-        {
-          show: false,
-          type: "piecewise",
-          seriesIndex: 0,
-          pieces: [
-            { gt: -4.5, color: "#2070f3" },
-            { lte: -4.5, color: "#E54545" },
-          ],
-        },
-      ];
-      // markLine:整对象替换(非 merge),杜绝 data 数组合并残留
-      if (opt.series && opt.series[0]) {
-        opt.series[0].markLine = {
-          symbol: "none",
-          silent: true,
-          label: { show: false },
-          lineStyle: {
-            color: "#E54545",
-            type: "dashed",
-            width: 1.5,
-          },
-          data: [{ yAxis: -4.5 }],
-        };
-      }
-      ec.setOption(opt);
-    } catch (e) {
-      // 注入失败时图表仍以基础 option 渲染,不影响页面其他图表
-    }
-  };
-  return (
-    <Chart
-      name="LineChart"
-      option={option}
-      onChartRendered={handleRendered}
-      style={{ height: "13rem" }}
-    />
-  );
-}
-
-// ----- 数字地图卡:自左向右连线拓扑流程图 -----
-// 7 列:专线 → 防火墙 → 核心 → 汇聚 → 接入交换机 → AP → 终端(每列一个图标)
-// top = 节点块中心垂直位置(%);防火墙/核心同线(50%),汇聚1/2 对称分居核心上下(40%/60%):
-// 15%:交换机1/AP-1/智能办公电脑 | 27%:AP#2(交换机1 下联空档行) | 40%:汇聚1/交换机2/AP#3
-// 50%:防火墙/核心交换机/Internet | 60%:汇聚2/交换机3/AP#4 | 80%:交换机4/AP#5
+// ----- 默认拓扑:7 列(专线 → 防火墙 → 核心 → 汇聚 → 交换机 → AP → 终端) -----
 const FLOW_COLUMNS = [
   {
     icon: "globe",
@@ -609,44 +421,91 @@ const FLOW_COLUMNS = [
   },
   {
     icon: "monitor",
-    // 智能办公电脑节点上方的提示卡片(风险提醒 + 用户指标表单)
-    card: {
-      icon: "triangle-alert",
-      title: "风险提醒",
-      fields: [
-        { title: "用户MAC", label: "A1:B2:C3:D4:E5:F6" },
-        { title: "时延", label: "101ms" },
-        { title: "丢包", label: "30%" },
-      ],
-    },
+    card: { icon: "triangle-alert", title: "风险提醒", fields: [
+      { title: "用户MAC", label: "A1:B2:C3:D4:E5:F6" },
+      { title: "时延", label: "101ms" },
+      { title: "丢包", label: "30%" },
+    ] },
     nodes: [{ label: "智能办公电脑", top: 15 }],
   },
 ];
 
-// 连线:[列1, 节点1, 列2, 节点2, straight?, color?] — straight=true 画直线;默认阶梯折线(圆角);
-// 未指定 color 时用 .cf-flowmap-line 的默认色(#36C18D)
 const FLOW_LINKS = [
-  [0, 0, 1, 0, false, "#E54545"], // 移动专线 → 防火墙(红色标注)
-  [0, 1, 1, 0], [0, 2, 1, 0], // Internet/联通专线 → 防火墙
-  [1, 0, 2, 0], // 防火墙 → 核心交换机
-  [2, 0, 3, 0], [2, 0, 3, 1], // 核心交换机 → 汇聚1/2
-  [3, 0, 4, 1, true], // 汇聚1 → 交换机2(直线,同行)
-  [3, 1, 4, 0, false, "#E54545"], // 汇聚2 → 交换机1(红色标注)
-  [3, 1, 4, 2, true], // 汇聚2 → 交换机3(直线,同行)
-  [3, 1, 4, 3], // 汇聚2 → 交换机4
-  [4, 0, 5, 0], // 交换机1 → AP-1(同行水平)
-  [4, 0, 5, 1], // 交换机1 → 第二个AP(下联,经空档行)
-  [4, 1, 5, 2], // 交换机2 → 第三个AP(同行水平)
-  [4, 2, 5, 3], // 交换机3 → 第四个AP(同行水平)
-  [4, 3, 5, 4], // 交换机4 → 第五个AP(同行水平)
-  [5, 0, 6, 0], // AP-1 → 智能办公电脑(同行水平)
+  [0, 0, 1, 0], [0, 1, 1, 0], [0, 2, 1, 0],
+  [1, 0, 2, 0],
+  [2, 0, 3, 0], [2, 0, 3, 1],
+  [3, 0, 4, 1, true],
+  [3, 1, 4, 0, false, "#E54545"],
+  [3, 1, 4, 2, true],
+  [3, 1, 4, 3],
+  [4, 0, 5, 0], [4, 0, 5, 1],
+  [4, 1, 5, 2], [4, 2, 5, 3], [4, 3, 5, 4],
+  [5, 0, 6, 0],
 ];
 
-// ----- 查询路径信息模块的数字地图:8 列拓扑变体 -----
-// 列:0 边缘计算中心 | 1 专线(Internet 居中,无连线) | 2 防火墙 | 3 核心 | 4 汇聚 | 5 交换机 | 6 AP | 7 终端
-// 边缘计算中心与 Internet 同线(50%);移动专线在 Internet 上(25%),联通专线在下(75%);
-// 防火墙/Internet/核心交换机同在 50% 行
-// dim: 节点半透明(0.4) — Internet/联通专线/汇聚1/交换机2-4/全部AP
+// 趋势面积图:固定高度,深色卡片上自适应
+function TrendChart({ option }) {
+  return <Chart name="LineChart" option={option} style={{ height: "13rem" }} />;
+}
+
+// 光功率趋势数据
+const OPTICAL_TIMES = ["10:00", "10:01", "10:02", "10:03", "10:04", "10:05"];
+const OPTICAL_POWER_VALUES = [-5.8, -6.0, -5.9, -6.1, -6.0, -5.9];
+const OPTICAL_POWER_TREND_OPTION = {
+  data: OPTICAL_TIMES.map((t, i) => ({ 时间: t, 发光功率: OPTICAL_POWER_VALUES[i] })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "发光功率(dBm)",
+  yAxis: { min: -12, max: 6, interval: 3, axisLabel: { color: "#939393" }, nameTextStyle: { color: "#ffffff" } },
+  smooth: true, area: true, color: ["#2070f3"], legend: { show: false },
+};
+
+const OPTICAL_POWER2_VALUES = [-6.0, -5.5, -7.0, -4.5, -6.5, -5.0];
+const OPTICAL_POWER2_TREND_OPTION = {
+  data: OPTICAL_TIMES.map((t, i) => ({ 时间: t, 发光功率: OPTICAL_POWER2_VALUES[i] })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "发光功率(dBm)",
+  yAxis: { min: -12, max: 6, interval: 3, axisLabel: { color: "#939393" }, nameTextStyle: { color: "#ffffff" } },
+  smooth: true, area: true, color: ["#2070f3"], legend: { show: false },
+};
+
+const OPTICAL_POWER3_VALUES = [6.0, 4.5, 2.0, -1.0, -3.5, -6.0];
+const OPTICAL_POWER3_TREND_OPTION = {
+  data: OPTICAL_TIMES.map((t, i) => ({ 时间: t, 发光功率: OPTICAL_POWER3_VALUES[i] })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "发光功率(dBm)",
+  yAxis: { min: -12, max: 6, interval: 3, axisLabel: { color: "#939393" }, nameTextStyle: { color: "#ffffff" } },
+  smooth: true, area: true, color: ["#2070f3"], legend: { show: false },
+};
+
+const OPTICAL_POWER4_VALUES = [6.0, 3.0, 0.0, -4.0, -7.0, -10.0];
+const OPTICAL_POWER4_TREND_OPTION = {
+  data: OPTICAL_TIMES.map((t, i) => ({ 时间: t, 发光功率: OPTICAL_POWER4_VALUES[i] })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "发光功率(dBm)",
+  yAxis: { min: -12, max: 6, interval: 3, axisLabel: { color: "#939393" }, nameTextStyle: { color: "#ffffff" } },
+  smooth: true, area: true, color: ["#2070f3"], legend: { show: false },
+};
+
+// 平均时延/丢包趋势数据
+const TREND_TIMES = ["08:00", "08:30", "09:00", "10:00", "10:30"];
+const LATENCY_TREND_VALUES = [100, 100, 100, 18, 15];
+const LATENCY_TREND_OPTION = {
+  data: TREND_TIMES.map((t, i) => ({ 时间: t, 平均时延: LATENCY_TREND_VALUES[i] })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "平均时延",
+  yAxis: { min: 0, max: 180, interval: 30, axisLabel: { color: "#939393" }, nameTextStyle: { color: "#ffffff" } },
+  smooth: true, area: true, color: ["#2070f3"], legend: { show: false },
+};
+
+const LOSS_TREND_VALUES = [3, 3, 3, 0.5, 0.5];
+const LOSS_TREND_OPTION = {
+  data: TREND_TIMES.map((t, i) => ({ 时间: t, 平均丢包率: LOSS_TREND_VALUES[i] })),
+  xAxis: { data: "时间", axisLabel: { color: "#939393" } },
+  yAxisTitle: "丢包率(%)",
+  yAxis: { min: 0, max: 60, interval: 10, axisLabel: { color: "#939393" }, nameTextStyle: { color: "#ffffff" } },
+  smooth: true, area: true, color: ["#2070f3"], legend: { show: false },
+};
+
 const PATH_FLOW_COLUMNS = [
   { icon: "server", nodes: [{ label: "边缘计算中心", top: 50 }] },
   {
